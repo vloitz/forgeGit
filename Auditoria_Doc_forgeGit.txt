@@ -1,0 +1,5868 @@
+This file is a merged representation of a subset of the codebase, containing files not matching ignore patterns, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of a subset of the repository's contents that is considered the most important context.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching these patterns are excluded: **/.git/**, **/versiones/**, **/audits/**, **/backups/**, **/conversacion deep seek.txt
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.forge/
+  commands/
+    .gitkeep
+    abrir.cmd
+    auditar.cmd
+    historial.cmd
+    push.cmd
+    save.cmd
+    serve.cmd
+    snapshots.cmd
+  lib/
+    .gitkeep
+    git-ops.cmd
+    templates.cmd
+    ui.cmd
+  templates/
+    .gitkeep
+    abrir.cmd.tpl
+    auditar.cmd.tpl
+    forge.cmd.tpl
+    gitignore.tpl
+    historial.cmd.tpl
+    push.cmd.tpl
+    readme.md.tpl
+    save.cmd.tpl
+    serve-static.js
+    serve.cmd.tpl
+    snapshots.cmd.tpl
+  config.cmd
+  init.cmd
+  serve-static.js
+tests/
+  test.cmd
+tools/
+  bin/
+    forge-update.cmd
+    forge.cmd
+  bump.cmd
+  bump.ps1
+  install.cmd
+  pack.cmd
+  release.cmd
+  restore.cmd
+  uninstall.cmd
+.gitignore
+.npmignore
+forge.cmd
+FUTURE.md
+MANUAL.md
+package.json
+README.md
+WORKFLOW.md
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path=".forge/commands/.gitkeep">
+
+</file>
+
+<file path=".forge/commands/serve.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! SERVE!C_RS! !C_GY!- Iniciar servidor de desarrollo!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+
+REM ============================================================
+REM   DETECCION DE STACK
+REM ============================================================
+set "STACK="
+set "CMD="
+set "NEEDS_PYTHON=0"
+set "NEEDS_NODE=0"
+set "PORT="
+
+REM --- Node.js: package.json ---
+if exist "package.json" (
+    findstr /C:"\"dev\"" package.json >nul 2>nul
+    if not errorlevel 1 (
+        set "STACK=Node.js (npm run dev)"
+        set "CMD=npm run dev"
+        set "NEEDS_NODE=1"
+        goto :detected
+    )
+    findstr /C:"\"start\"" package.json >nul 2>nul
+    if not errorlevel 1 (
+        set "STACK=Node.js (npm start)"
+        set "CMD=npm start"
+        set "NEEDS_NODE=1"
+        goto :detected
+    )
+)
+
+REM --- Django ---
+if exist "manage.py" (
+    set "STACK=Django"
+    set "NEEDS_PYTHON=1"
+    call :find_free_port 8000
+    set "CMD=python manage.py runserver !PORT!"
+    goto :detected
+)
+
+REM --- Python simple ---
+if exist "app.py" (
+    set "STACK=Python (app.py)"
+    set "NEEDS_PYTHON=1"
+    set "CMD=python app.py"
+    goto :detected
+)
+if exist "main.py" (
+    set "STACK=Python (main.py)"
+    set "NEEDS_PYTHON=1"
+    set "CMD=python main.py"
+    goto :detected
+)
+
+REM --- Node.js simple (server.js) ---
+if exist "server.js" (
+    set "STACK=Node.js (server.js)"
+    set "NEEDS_NODE=1"
+    set "CMD=node server.js"
+    goto :detected
+)
+
+REM --- Rust ---
+if exist "Cargo.toml" (
+    set "STACK=Rust (cargo)"
+    set "CMD=cargo run"
+    goto :detected
+)
+
+REM --- Go ---
+if exist "go.mod" (
+    set "STACK=Go"
+    set "CMD=go run ."
+    goto :detected
+)
+
+REM --- Docker Compose ---
+if exist "docker-compose.yml" (
+    set "STACK=Docker Compose"
+    set "CMD=docker-compose up"
+    goto :detected
+)
+if exist "docker-compose.yaml" (
+    set "STACK=Docker Compose"
+    set "CMD=docker-compose up"
+    goto :detected
+)
+
+REM --- HTML estatico: NODE primero, PYTHON fallback ---
+if exist "index.html" (
+    call :find_free_port 8080
+    where node >nul 2>nul
+    if not errorlevel 1 (
+        set "STACK=HTML estatico (Node.js)"
+        set "NEEDS_NODE=1"
+        set "CMD=node .forge\serve-static.js !PORT!"
+        goto :detected
+    )
+    where python >nul 2>nul
+    if not errorlevel 1 (
+        set "STACK=HTML estatico (Python)"
+        set "NEEDS_PYTHON=1"
+        set "CMD=python -m http.server !PORT!"
+        goto :detected
+    )
+    echo   !C_RE![X]!C_RS! No hay Node.js ni Python para servir HTML.
+    echo   !C_GY!Instala Node.js: https://nodejs.org!C_RS!
+    echo   !C_GY!O Python:        https://python.org!C_RS!
+    pause
+    goto :end
+)
+
+REM --- No detectado ---
+echo   !C_YE![!]!C_RS! No se detecto stack automaticamente.
+echo.
+echo   !C_GY!Archivos buscados:!C_RS!
+echo     - package.json         Node.js
+echo     - manage.py            Django
+echo     - app.py / main.py     Flask / FastAPI
+echo     - server.js            Node.js simple
+echo     - Cargo.toml           Rust
+echo     - go.mod               Go
+echo     - docker-compose.yml   Docker
+echo     - index.html           HTML estatico
+echo.
+pause
+goto :end
+
+:detected
+REM --- Verificar dependencias ---
+if "!NEEDS_PYTHON!"=="1" (
+    where python >nul 2>nul
+    if errorlevel 1 (
+        echo   !C_RE![X]!C_RS! Python no esta instalado.
+        echo   !C_GY!Descarga: https://python.org!C_RS!
+        pause
+        goto :end
+    )
+)
+if "!NEEDS_NODE!"=="1" (
+    where node >nul 2>nul
+    if errorlevel 1 (
+        echo   !C_RE![X]!C_RS! Node.js no esta instalado.
+        echo   !C_GY!Descarga: https://nodejs.org!C_RS!
+        pause
+        goto :end
+    )
+)
+
+REM --- Mostrar info ---
+echo   !C_CY!-!C_RS! !C_GY!Stack:!C_RS!   !C_WH!!STACK!!C_RS!
+if not "!PORT!"=="" echo   !C_CY!-!C_RS! !C_GY!Puerto:!C_RS!  !C_WH!!PORT!!C_RS!
+echo   !C_CY!-!C_RS! !C_GY!Comando:!C_RS! !C_WH!!CMD!!C_RS!
+echo.
+
+REM --- Confirmar ---
+set "CONFIRM="
+set /p "CONFIRM=  !C_BC!Ejecutar servidor?!C_RS! !C_GY![S/n]!C_RS!: "
+if /i "!CONFIRM!"=="n" goto :end
+
+echo.
+echo   !C_GR!Iniciando servidor...!C_RS!
+echo   !C_GY!Ctrl+C para detener!C_RS!
+echo.
+
+REM --- Ejecutar ---
+!CMD!
+
+goto :end
+
+:end
+endlocal
+exit /b 0
+
+REM ============================================================
+REM   :find_free_port  - Encuentra puerto libre desde %1
+REM   Prueba %1, %1+1, ... hasta %1+20
+REM ============================================================
+:find_free_port
+set "PORT=%~1"
+set /a "MAX=%~1 + 20"
+:fp_loop
+netstat -an 2>nul | findstr ":!PORT! " >nul 2>nul
+if errorlevel 1 goto :fp_found
+set /a PORT+=1
+if !PORT! LEQ !MAX! goto :fp_loop
+set "PORT=%~1"
+:fp_found
+goto :eof
+</file>
+
+<file path=".forge/lib/.gitkeep">
+
+</file>
+
+<file path=".forge/templates/.gitkeep">
+
+</file>
+
+<file path=".forge/templates/save.cmd.tpl">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+if not exist ".git" (
+    echo   !C_RE![X]!C_RS! No hay repositorio Git. Ejecuta: !C_WH!init.cmd!C_RS!
+    exit /b 1
+)
+
+git add -A >nul 2>nul
+git diff --cached --quiet
+if not errorlevel 1 (
+    echo   !C_GY!Sin cambios para SAVE.!C_RS!
+    exit /b 0
+)
+
+echo.
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_BC! SAVE!C_RS! !C_GY!- Commit local!C_RS!
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo.
+echo   !C_GY!Archivos a SAVE:!C_RS!
+git diff --cached --name-only | findstr /n "^"
+echo.
+echo   !C_GY!Evita usar: " # : + / , en el mensaje!C_RS!
+echo.
+echo   !C_BC!Mensaje del commit!C_RS! !C_GY![Enter = Sin definir]!C_RS!
+set "MSG="
+set /p MSG=
+if "!MSG!"=="" set "MSG=Sin definir"
+
+git commit -q -m "!MSG!"
+if errorlevel 1 (
+    echo.
+    echo   !C_RE![X]!C_RS! Commit fallo. Revisa el mensaje.
+    exit /b 1
+)
+echo.
+echo   !C_GR![OK]!C_RS! Commit: !C_WH!!MSG!!C_RS!
+echo.
+
+if "%SKIP_HISTORIAL%"=="1" goto :skip_hist
+set "NO_PAUSE=1"
+call "%~dp0historial.cmd"
+set "NO_PAUSE="
+:skip_hist
+
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/templates/serve-static.js">
+// serve-static.js - Minimal static file server (no dependencies)
+// Usage: node serve-static.js [port] [root]
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = parseInt(process.argv[2] || '8080', 10);
+const ROOT = path.resolve(process.argv[3] || process.cwd());
+
+const MIME = {
+    '.html': 'text/html; charset=utf-8',
+    '.htm':  'text/html; charset=utf-8',
+    '.js':   'application/javascript; charset=utf-8',
+    '.mjs':  'application/javascript; charset=utf-8',
+    '.css':  'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.xml':  'application/xml; charset=utf-8',
+    '.txt':  'text/plain; charset=utf-8',
+    '.md':   'text/markdown; charset=utf-8',
+    '.png':  'image/png',
+    '.jpg':  'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif':  'image/gif',
+    '.svg':  'image/svg+xml',
+    '.webp': 'image/webp',
+    '.ico':  'image/x-icon',
+    '.wasm': 'application/wasm',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf':  'font/ttf',
+    '.mp4':  'video/mp4',
+    '.webm': 'video/webm',
+    '.mp3':  'audio/mpeg',
+    '.wav':  'audio/wav'
+};
+
+const server = http.createServer((req, res) => {
+    let urlPath;
+    try {
+        urlPath = decodeURIComponent(req.url.split('?')[0]);
+    } catch (e) {
+        res.writeHead(400); res.end('400 Bad Request'); return;
+    }
+
+    if (urlPath === '/') urlPath = '/index.html';
+
+    const filePath = path.resolve(path.join(ROOT, urlPath));
+
+    // Bloqueo de path traversal
+    if (!filePath.startsWith(ROOT)) {
+        res.writeHead(403); res.end('403 Forbidden'); return;
+    }
+
+    fs.readFile(filePath, (err, data) => {
+        if (err) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('404 Not Found: ' + urlPath);
+            return;
+        }
+        const ext = path.extname(filePath).toLowerCase();
+        res.writeHead(200, {
+            'Content-Type': MIME[ext] || 'application/octet-stream',
+            'Cache-Control': 'no-cache'
+        });
+        res.end(data);
+    });
+});
+
+server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+        console.error('[ERROR] Port ' + PORT + ' is already in use.');
+        process.exit(1);
+    }
+    console.error('[ERROR] ' + err.message);
+    process.exit(1);
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+    console.log('');
+    console.log('  Serving ' + ROOT);
+    console.log('  -> http://localhost:' + PORT + '/');
+    console.log('');
+    console.log('  Press Ctrl+C to stop');
+    console.log('');
+});
+</file>
+
+<file path=".forge/templates/serve.cmd.tpl">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! SERVE!C_RS! !C_GY!- Iniciar servidor de desarrollo!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+
+REM ============================================================
+REM   DETECCION DE STACK
+REM ============================================================
+set "STACK="
+set "CMD="
+set "NEEDS_PYTHON=0"
+set "NEEDS_NODE=0"
+set "PORT="
+
+REM --- Node.js: package.json ---
+if exist "package.json" (
+    findstr /C:"\"dev\"" package.json >nul 2>nul
+    if not errorlevel 1 (
+        set "STACK=Node.js (npm run dev)"
+        set "CMD=npm run dev"
+        set "NEEDS_NODE=1"
+        goto :detected
+    )
+    findstr /C:"\"start\"" package.json >nul 2>nul
+    if not errorlevel 1 (
+        set "STACK=Node.js (npm start)"
+        set "CMD=npm start"
+        set "NEEDS_NODE=1"
+        goto :detected
+    )
+)
+
+REM --- Django ---
+if exist "manage.py" (
+    set "STACK=Django"
+    set "NEEDS_PYTHON=1"
+    call :find_free_port 8000
+    set "CMD=python manage.py runserver !PORT!"
+    goto :detected
+)
+
+REM --- Python simple ---
+if exist "app.py" (
+    set "STACK=Python (app.py)"
+    set "NEEDS_PYTHON=1"
+    set "CMD=python app.py"
+    goto :detected
+)
+if exist "main.py" (
+    set "STACK=Python (main.py)"
+    set "NEEDS_PYTHON=1"
+    set "CMD=python main.py"
+    goto :detected
+)
+
+REM --- Node.js simple (server.js) ---
+if exist "server.js" (
+    set "STACK=Node.js (server.js)"
+    set "NEEDS_NODE=1"
+    set "CMD=node server.js"
+    goto :detected
+)
+
+REM --- Rust ---
+if exist "Cargo.toml" (
+    set "STACK=Rust (cargo)"
+    set "CMD=cargo run"
+    goto :detected
+)
+
+REM --- Go ---
+if exist "go.mod" (
+    set "STACK=Go"
+    set "CMD=go run ."
+    goto :detected
+)
+
+REM --- Docker Compose ---
+if exist "docker-compose.yml" (
+    set "STACK=Docker Compose"
+    set "CMD=docker-compose up"
+    goto :detected
+)
+if exist "docker-compose.yaml" (
+    set "STACK=Docker Compose"
+    set "CMD=docker-compose up"
+    goto :detected
+)
+
+REM --- HTML estatico: NODE primero, PYTHON fallback ---
+if exist "index.html" (
+    call :find_free_port 8080
+    where node >nul 2>nul
+    if not errorlevel 1 (
+        set "STACK=HTML estatico (Node.js)"
+        set "NEEDS_NODE=1"
+        set "CMD=node .forge\serve-static.js !PORT!"
+        goto :detected
+    )
+    where python >nul 2>nul
+    if not errorlevel 1 (
+        set "STACK=HTML estatico (Python)"
+        set "NEEDS_PYTHON=1"
+        set "CMD=python -m http.server !PORT!"
+        goto :detected
+    )
+    echo   !C_RE![X]!C_RS! No hay Node.js ni Python para servir HTML.
+    echo   !C_GY!Instala Node.js: https://nodejs.org!C_RS!
+    echo   !C_GY!O Python:        https://python.org!C_RS!
+    pause
+    goto :end
+)
+
+REM --- No detectado ---
+echo   !C_YE![!]!C_RS! No se detecto stack automaticamente.
+echo.
+echo   !C_GY!Archivos buscados:!C_RS!
+echo     - package.json         Node.js
+echo     - manage.py            Django
+echo     - app.py / main.py     Flask / FastAPI
+echo     - server.js            Node.js simple
+echo     - Cargo.toml           Rust
+echo     - go.mod               Go
+echo     - docker-compose.yml   Docker
+echo     - index.html           HTML estatico
+echo.
+pause
+goto :end
+
+:detected
+REM --- Verificar dependencias ---
+if "!NEEDS_PYTHON!"=="1" (
+    where python >nul 2>nul
+    if errorlevel 1 (
+        echo   !C_RE![X]!C_RS! Python no esta instalado.
+        echo   !C_GY!Descarga: https://python.org!C_RS!
+        pause
+        goto :end
+    )
+)
+if "!NEEDS_NODE!"=="1" (
+    where node >nul 2>nul
+    if errorlevel 1 (
+        echo   !C_RE![X]!C_RS! Node.js no esta instalado.
+        echo   !C_GY!Descarga: https://nodejs.org!C_RS!
+        pause
+        goto :end
+    )
+)
+
+REM --- Mostrar info ---
+echo   !C_CY!-!C_RS! !C_GY!Stack:!C_RS!   !C_WH!!STACK!!C_RS!
+if not "!PORT!"=="" echo   !C_CY!-!C_RS! !C_GY!Puerto:!C_RS!  !C_WH!!PORT!!C_RS!
+echo   !C_CY!-!C_RS! !C_GY!Comando:!C_RS! !C_WH!!CMD!!C_RS!
+echo.
+
+REM --- Confirmar ---
+set "CONFIRM="
+set /p "CONFIRM=  !C_BC!Ejecutar servidor?!C_RS! !C_GY![S/n]!C_RS!: "
+if /i "!CONFIRM!"=="n" goto :end
+
+echo.
+echo   !C_GR!Iniciando servidor...!C_RS!
+echo   !C_GY!Ctrl+C para detener!C_RS!
+echo.
+
+REM --- Ejecutar ---
+!CMD!
+
+goto :end
+
+:end
+endlocal
+exit /b 0
+
+REM ============================================================
+REM   :find_free_port  - Encuentra puerto libre desde %1
+REM   Prueba %1, %1+1, ... hasta %1+20
+REM ============================================================
+:find_free_port
+set "PORT=%~1"
+set /a "MAX=%~1 + 20"
+:fp_loop
+netstat -an 2>nul | findstr ":!PORT! " >nul 2>nul
+if errorlevel 1 goto :fp_found
+set /a PORT+=1
+if !PORT! LEQ !MAX! goto :fp_loop
+set "PORT=%~1"
+:fp_found
+goto :eof
+</file>
+
+<file path=".forge/serve-static.js">
+// serve-static.js - Minimal static file server (no dependencies)
+// Usage: node serve-static.js [port] [root]
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = parseInt(process.argv[2] || '8080', 10);
+const ROOT = path.resolve(process.argv[3] || process.cwd());
+
+const MIME = {
+    '.html': 'text/html; charset=utf-8',
+    '.htm':  'text/html; charset=utf-8',
+    '.js':   'application/javascript; charset=utf-8',
+    '.mjs':  'application/javascript; charset=utf-8',
+    '.css':  'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.xml':  'application/xml; charset=utf-8',
+    '.txt':  'text/plain; charset=utf-8',
+    '.md':   'text/markdown; charset=utf-8',
+    '.png':  'image/png',
+    '.jpg':  'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif':  'image/gif',
+    '.svg':  'image/svg+xml',
+    '.webp': 'image/webp',
+    '.ico':  'image/x-icon',
+    '.wasm': 'application/wasm',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf':  'font/ttf',
+    '.mp4':  'video/mp4',
+    '.webm': 'video/webm',
+    '.mp3':  'audio/mpeg',
+    '.wav':  'audio/wav'
+};
+
+const server = http.createServer((req, res) => {
+    let urlPath;
+    try {
+        urlPath = decodeURIComponent(req.url.split('?')[0]);
+    } catch (e) {
+        res.writeHead(400); res.end('400 Bad Request'); return;
+    }
+
+    if (urlPath === '/') urlPath = '/index.html';
+
+    const filePath = path.resolve(path.join(ROOT, urlPath));
+
+    // Bloqueo de path traversal
+    if (!filePath.startsWith(ROOT)) {
+        res.writeHead(403); res.end('403 Forbidden'); return;
+    }
+
+    fs.readFile(filePath, (err, data) => {
+        if (err) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('404 Not Found: ' + urlPath);
+            return;
+        }
+        const ext = path.extname(filePath).toLowerCase();
+        res.writeHead(200, {
+            'Content-Type': MIME[ext] || 'application/octet-stream',
+            'Cache-Control': 'no-cache'
+        });
+        res.end(data);
+    });
+});
+
+server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+        console.error('[ERROR] Port ' + PORT + ' is already in use.');
+        process.exit(1);
+    }
+    console.error('[ERROR] ' + err.message);
+    process.exit(1);
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+    console.log('');
+    console.log('  Serving ' + ROOT);
+    console.log('  -> http://localhost:' + PORT + '/');
+    console.log('');
+    console.log('  Press Ctrl+C to stop');
+    console.log('');
+});
+</file>
+
+<file path="tools/bin/forge-update.cmd">
+@echo off
+setlocal
+chcp 65001 >nul 2>nul
+
+call "%~dp0forge.cmd" update
+endlocal
+exit /b 0
+</file>
+
+<file path="tools/bump.cmd">
+@echo off
+setlocal
+chcp 65001 >nul 2>nul
+
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0bump.ps1" %*
+exit /b %ERRORLEVEL%
+</file>
+
+<file path="tools/install.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0"
+
+echo.
+echo   ============================================
+echo    forgeGit - Instalación (MODO SEGURO)
+echo   ============================================
+echo.
+
+for %%I in ("%~dp0..") do set "FORGE_HOME=%%~fI"
+set "BIN=%FORGE_HOME%\tools\bin"
+
+REM --- Verificar bin\forge.cmd ---
+if not exist "%BIN%\forge.cmd" (
+    echo   [X] No se encontro: %BIN%\forge.cmd
+    pause
+    exit /b 1
+)
+
+REM --- 1. Backup del PATH ---
+if not exist "backups" mkdir "backups"
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set "TS=%%i"
+set "BACKUP=%CD%\backups\PATH_backup_%TS%.txt"
+
+echo   [1/6] Backup del PATH de usuario...
+powershell -NoProfile -Command ^
+    "$old = [Environment]::GetEnvironmentVariable('Path', 'User');" ^
+    "if ($null -eq $old) { $old = '' };" ^
+    "[System.IO.File]::WriteAllText('%BACKUP%', $old, [System.Text.UTF8Encoding]::new($false));" ^
+    "Write-Host '  [OK] Backup guardado.';" ^
+    "Write-Host ('  Tamano: ' + $old.Length + ' caracteres');"
+echo.
+
+REM --- 2. Verificar que no este ya ---
+powershell -NoProfile -Command ^
+    "$old = [Environment]::GetEnvironmentVariable('Path', 'User');" ^
+    "if ($null -eq $old) { $old = '' };" ^
+    "if ($old -like '*%BIN%*') { exit 0 } else { exit 1 }"
+
+if not errorlevel 1 (
+    echo   [2/6] Ya estaba instalado. Nada que hacer.
+    pause
+    exit /b 0
+)
+echo   [2/6] No estaba en el PATH. Continuando...
+echo.
+
+REM --- 3. Preview de los cambios ---
+echo   [3/6] Vista previa del cambio:
+echo.
+echo     PATH actual:
+powershell -NoProfile -Command ^
+    "$old = [Environment]::GetEnvironmentVariable('Path', 'User');" ^
+    "if ($null -eq $old) { $old = '' };" ^
+    "$parts = $old -split ';' | Where-Object { $_ -ne '' };" ^
+    "Write-Host ('    ' + $parts.Count + ' entradas');"
+echo.
+echo     Se agregara:
+echo       %BIN%
+echo.
+set "CONFIRM="
+set /p "CONFIRM=  Continuar? [S/n]: "
+if /i "!CONFIRM!"=="n" (
+    echo   Cancelado.
+    pause
+    exit /b 0
+)
+echo.
+
+REM --- 4. Aplicar cambio con API (sin setx - sin limite 1024) ---
+echo   [4/6] Aplicando cambio...
+powershell -NoProfile -Command ^
+    "$old = [Environment]::GetEnvironmentVariable('Path', 'User');" ^
+    "if ($null -eq $old) { $old = '' };" ^
+    "$new = if ($old -eq '') { '%BIN%' } else { $old + ';%BIN%' };" ^
+    "$oldCount = ($old -split ';' | Where-Object { $_ -ne '' }).Count;" ^
+    "$newCount = ($new -split ';' | Where-Object { $_ -ne '' }).Count;" ^
+    "if ($newCount -ne ($oldCount + 1)) {" ^
+    "    Write-Host '  [X] Validacion fallo (count no cambio).';" ^
+    "    exit 1;" ^
+    "}" ^
+    "[Environment]::SetEnvironmentVariable('Path', $new, 'User');" ^
+    "Write-Host '  [OK] PATH actualizado.';"
+
+if errorlevel 1 (
+    echo   [X] Fallo. Restaurando backup...
+    powershell -NoProfile -Command ^
+        "$content = [System.IO.File]::ReadAllText('%BACKUP%');" ^
+        "[Environment]::SetEnvironmentVariable('Path', $content, 'User');" ^
+        "Write-Host '  [OK] Restaurado.';"
+    pause
+    exit /b 1
+)
+echo.
+
+REM --- 5. Verificar el cambio ---
+echo   [5/6] Verificando...
+timeout /t 1 /nobreak >nul
+powershell -NoProfile -Command ^
+    "$new = [Environment]::GetEnvironmentVariable('Path', 'User');" ^
+    "if ($new -like '*%BIN%*') {" ^
+    "    Write-Host '  [OK] forgeGit esta en el PATH.';" ^
+    "} else {" ^
+    "    Write-Host '  [X] No aparece. Restaurando...';" ^
+    "    $content = [System.IO.File]::ReadAllText('%BACKUP%');" ^
+    "    [Environment]::SetEnvironmentVariable('Path', $content, 'User');" ^
+    "    Write-Host '  [OK] Restaurado.';" ^
+    "    exit 1;" ^
+    "}"
+
+if errorlevel 1 (
+    pause
+    exit /b 1
+)
+echo.
+
+REM --- 6. Instrucciones ---
+echo   [6/6] Instalacion completada
+echo.
+echo   ============================================
+echo    Instalación exitosa
+echo   ============================================
+echo.
+echo   Cierra esta ventana y abre una NUEVA terminal.
+echo.
+echo   Uso:
+echo     cd C:\MiProyecto
+echo     forge
+echo.
+echo   Restaurar PATH anterior:
+echo     tools\restore.cmd
+echo.
+echo   Backup: %BACKUP%
+echo.
+
+pause
+endlocal
+exit /b 0
+</file>
+
+<file path="tools/restore.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0"
+
+echo.
+echo   ============================================
+echo    forgeGit - Restaurar PATH
+echo   ============================================
+echo.
+
+if not exist "backups" (
+    echo   [X] No hay carpeta backups\
+    pause
+    exit /b 1
+)
+
+echo   Backups disponibles:
+echo.
+set "IDX=0"
+for /f "delims=" %%F in ('dir /b /o-n "backups\PATH_backup_*.txt" 2^>nul') do (
+    echo     [!IDX!] %%F
+    set "BK_!IDX!=%%F"
+    set /a IDX+=1
+)
+
+if !IDX! EQU 0 (
+    echo   (vacio)
+    pause
+    exit /b 1
+)
+
+echo.
+set "SEL="
+set /p "SEL=  Numero a restaurar [0-!IDX!-1]: "
+if "!SEL!"=="" (
+    echo   Cancelado.
+    pause
+    exit /b 0
+)
+
+set "TARGET=!BK_%SEL%!"
+if "!TARGET!"=="" (
+    echo   [X] Numero invalido.
+    pause
+    exit /b 1
+)
+
+echo.
+echo   Restaurando: !TARGET!
+echo.
+set "CONFIRM="
+set /p "CONFIRM=  Escribe SI para confirmar: "
+if /i not "!CONFIRM!"=="SI" (
+    echo   Cancelado.
+    pause
+    exit /b 0
+)
+
+powershell -NoProfile -Command ^
+    "$content = [System.IO.File]::ReadAllText('backups\!TARGET!');" ^
+    "[Environment]::SetEnvironmentVariable('Path', $content, 'User');" ^
+    "Write-Host '  [OK] PATH restaurado.';"
+
+echo.
+echo   Cierra la terminal para aplicar los cambios.
+echo.
+pause
+endlocal
+exit /b 0
+</file>
+
+<file path=".npmignore">
+# ================================
+# .npmignore
+# Excluye archivos que no deben ir al paquete npm
+# ================================
+
+# Backups locales
+tools/backups/
+
+# Datos de usuario
+versiones/
+audits/
+
+# Config editor
+.vscode/
+.idea/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+*.tmp
+
+# Git
+.git/
+.gitignore
+
+# Testing temporales
+tests/backups/
+</file>
+
+<file path=".forge/commands/abrir.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI (con fallback) ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+where code >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo   !C_RE![X]!C_RS! VS Code CLI no esta en el PATH.
+    echo.
+    echo   !C_GY!Instala:!C_RS!
+    echo      !C_WH!1.!C_RS! Abre VS Code
+    echo      !C_WH!2.!C_RS! Ctrl+Shift+P
+    echo      !C_WH!3.!C_RS! "Shell Command: Install 'code' command in PATH"
+    echo.
+    call :shell_if_double_click
+    exit /b 1
+)
+
+if "%~1"=="" (
+    echo   !C_GY!Abriendo proyecto en VS Code...!C_RS!
+    code .
+) else (
+    echo   !C_GY!Abriendo en VS Code:!C_RS! !C_WH!%*!C_RS!
+    code %*
+)
+
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/commands/auditar.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM - Detectar soporte ANSI (Windows 10+ / Windows Terminal) -
+set "ANSI=1"
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+
+REM - Fallback si no hay soporte ANSI -
+if "!ESC!"=="" set "ANSI=0"
+
+if "!ANSI!"=="1" (
+    set "C_CYAN=!ESC![36m"
+    set "C_BCYAN=!ESC![96m"
+    set "C_GREEN=!ESC![32m"
+    set "C_YELLOW=!ESC![33m"
+    set "C_RED=!ESC![31m"
+    set "C_GRAY=!ESC![90m"
+    set "C_DIM=!ESC![2m"
+    set "C_WHITE=!ESC![97m"
+    set "C_RESET=!ESC![0m"
+) else (
+    set "C_CYAN="
+    set "C_BCYAN="
+    set "C_GREEN="
+    set "C_YELLOW="
+    set "C_RED="
+    set "C_GRAY="
+    set "C_DIM="
+    set "C_WHITE="
+    set "C_RESET="
+)
+
+REM - Help flag -
+if /i "%~1"=="-help" goto :help
+if /i "%~1"=="-h"     goto :help
+if /i "%~1"=="help"   goto :help
+
+if not exist ".git" (
+    echo   !C_RED![X]!C_RESET! No hay repositorio Git. Ejecuta: init.cmd
+    exit /b 1
+)
+
+REM - Banner -
+echo.
+echo   !C_CYAN!============================================!C_RESET!
+echo   !C_BCYAN! AUDITAR!C_RESET! !C_GRAY!- Reportes de cambios!C_RESET!
+echo   !C_CYAN!============================================!C_RESET!
+echo.
+echo   !C_GRAY!Genera un .txt con los cambios entre dos puntos del!C_RESET!
+echo   !C_GRAY!historial. Ideal para auditar con IA o revisar un rango.!C_RESET!
+echo.
+
+REM - 1. Estado actual -
+for /f "tokens=*" %%b in ('git branch --show-current 2^>nul') do set "BRANCH=%%b"
+
+echo   !C_CYAN!-!C_RESET! !C_GRAY!Branch:!C_RESET!   !C_WHITE!!BRANCH!!C_RESET!
+
+git add -A >nul 2>nul
+git diff --cached --quiet
+if errorlevel 1 (
+    set "NCH=0"
+    for /f %%c in ('git diff --cached --name-only ^| find /c /v ""') do set "NCH=%%c"
+    echo   !C_CYAN!-!C_RESET! !C_GRAY!Cambios:!C_RESET!  !C_YELLOW!!NCH! archivos sin commitear!C_RESET!
+) else (
+    echo   !C_CYAN!-!C_RESET! !C_GRAY!Cambios:!C_RESET!  !C_GREEN!limpio!C_RESET!
+)
+echo.
+
+REM - 2. Cuantos commits listar -
+set "LIMIT=10"
+set "INPUT="
+set /p "INPUT=  !C_BCYAN!Cuantos commits listar?!C_RESET! !C_GRAY![10 por defecto, T=todos]!C_RESET!: "
+if /i "!INPUT!"=="T" (
+    set "LIMIT=9999"
+) else if not "!INPUT!"=="" (
+    set "LIMIT=!INPUT!"
+)
+
+REM - 3. Log a temp -
+set "TMPLOG=%TEMP%\forge_git_log.txt"
+git log -n !LIMIT! --date=format:"%%Y-%%m-%%d %%H:%%M:%%S" --pretty=format:"%%h %%ad %%s" > "!TMPLOG!" 2>nul
+
+REM - 4. Tabla con separadores -
+echo.
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_BCYAN! HISTORIAL!C_RESET!
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_GRAY! IDX    FECHA                 HASH      MENSAJE!C_RESET!
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+
+set "IDX=0"
+set "FIRST=1"
+for /f "delims=" %%L in ('type "!TMPLOG!"') do (
+    if "!FIRST!"=="0" (
+        echo   !C_DIM!!C_GRAY!  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .!C_RESET!
+    )
+    set "LINE=%%L"
+    set "HASH=!LINE:~0,7!"
+    set "DATETIME=!LINE:~8,19!"
+    set "MSG=!LINE:~28!"
+    set "H_!IDX!=!HASH!"
+    echo   !C_BCYAN![!IDX!]!C_RESET! !C_GRAY!!DATETIME!!C_RESET!  !C_YELLOW!!HASH!!C_RESET!  !C_WHITE!!MSG!!C_RESET!
+    set /a IDX=IDX+1
+    set "FIRST=0"
+)
+del "!TMPLOG!" >nul 2>nul
+
+if !IDX! EQU 0 (
+    echo   !C_RED![X]!C_RESET! No hay commits.
+    goto :end
+)
+
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_GRAY!Total: !IDX! commits  ^(0 = mas reciente^)!C_RESET!
+echo.
+
+REM - 5. Modos de uso (ordenados por frecuencia) -
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_BCYAN! MODOS DE USO!C_RESET!
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_YELLOW!0,W!C_RESET!      !C_GRAY!Comparar ultimo commit vs estado actual!C_RESET!  !C_GREEN![recomendado]!C_RESET!
+echo   !C_YELLOW!0,3!C_RESET!      !C_GRAY!Comparar commit [0] vs commit [3]!C_RESET!
+echo   !C_YELLOW!0-3!C_RESET!      !C_GRAY!Alias de 0,3!C_RESET!
+echo   !C_YELLOW![Enter]!C_RESET!  !C_GRAY!Solo ver historial (sin reporte)!C_RESET!
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo.
+
+REM - 6. Pedir rango -
+set "RANGE="
+set /p "RANGE=  !C_BCYAN!Rango a auditar:!C_RESET! !C_GRAY![Enter=0,W]!C_RESET!: "
+if "!RANGE!"=="" (
+    set "RANGE=0,W"
+    echo   !C_GRAY!Usando default: 0,W!C_RESET!
+)
+
+set "A="
+set "B="
+for /f "tokens=1,2 delims=,-" %%a in ("!RANGE!") do (
+    set "A=%%a"
+    if not "%%b"=="" set "B=%%b"
+)
+if "!A!"=="" (
+    echo   !C_RED![X]!C_RESET! Rango invalido.
+    goto :end
+)
+if "!B!"=="" set "B=!A!"
+
+if /i "!A!"=="W" (
+    echo   !C_RED![X]!C_RESET! El primer valor debe ser indice numerico. Formato: !C_YELLOW!5,W!C_RESET!
+    goto :end
+)
+if /i "!A!"=="WORK" (
+    echo   !C_RED![X]!C_RESET! El primer valor debe ser indice numerico. Formato: !C_YELLOW!5,W!C_RESET!
+    goto :end
+)
+if /i "!A!"=="HEAD" (
+    echo   !C_RED![X]!C_RESET! El primer valor debe ser indice numerico. Formato: !C_YELLOW!5,W!C_RESET!
+    goto :end
+)
+
+set "HA=!H_%A%!"
+if "!HA!"=="" (
+    echo   !C_RED![X]!C_RESET! Indice !A! no existe.
+    goto :end
+)
+
+set "H_NEW="
+set "H_OLD=!HA!"
+set "IS_WORK=0"
+
+if /i "!B!"=="W"    set "IS_WORK=1"
+if /i "!B!"=="WORK" set "IS_WORK=1"
+if /i "!B!"=="HEAD" set "IS_WORK=1"
+
+if "!IS_WORK!"=="1" (
+    set "H_OLD=!HA!"
+    set "H_NEW="
+    set "OLD_IDX=!A!"
+    set "NEW_IDX=WORK"
+    set "NEW_LABEL=working tree"
+) else (
+    set "HB=!H_%B%!"
+    if "!HB!"=="" (
+        echo   !C_RED![X]!C_RESET! Indice !B! no existe.
+        goto :end
+    )
+    set "OLD_IDX=!A!"
+    set "NEW_IDX=!B!"
+    if !A! LSS !B! (
+        set "OLD_IDX=!B!"
+        set "NEW_IDX=!A!"
+    )
+    set "H_OLD=!H_%OLD_IDX%!"
+    set "H_NEW=!H_%NEW_IDX%!"
+    set "NEW_LABEL=!H_NEW!"
+)
+
+echo.
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET! !C_GRAY!Comparando:!C_RESET!
+echo       !C_GRAY![antiguo]!C_RESET!   !C_YELLOW!!H_OLD!!C_RESET!  !C_GRAY!^(idx !OLD_IDX!^)!C_RESET!
+if "!IS_WORK!"=="1" (
+    echo       !C_GRAY![reciente]!C_RESET!  !C_GREEN!working tree!C_RESET!
+) else (
+    echo       !C_GRAY![reciente]!C_RESET!  !C_YELLOW!!H_NEW!!C_RESET!  !C_GRAY!^(idx !NEW_IDX!^)!C_RESET!
+)
+echo.
+
+REM - 7. Crear audits/ -
+if not exist "audits" mkdir "audits"
+
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set "TS=%%i"
+
+if "!IS_WORK!"=="1" (
+    set "REPORT=audits\audit_!TS!_!OLD_IDX!-WORK.txt"
+) else (
+    set "REPORT=audits\audit_!TS!_!OLD_IDX!-!NEW_IDX!.txt"
+)
+
+REM - 8. Escribir reporte (SIN colores) -
+(
+    echo # Reporte de auditoria
+    echo.
+    echo # Generado:  %DATE% %TIME%
+    echo # Proyecto:  %CD%
+    echo # Rango:     !H_OLD!  -^>  !NEW_LABEL!
+    echo.
+    if "!IS_WORK!"=="1" (
+        echo # Comparar:  git diff !H_OLD!
+    ) else (
+        echo # Comparar:  git diff !H_OLD! !H_NEW!
+    )
+    echo.
+    echo # ============================================================
+    echo # COMMITS EN EL RANGO
+    echo # ============================================================
+    echo.
+    if "!IS_WORK!"=="1" (
+        git log !H_OLD!..HEAD --date=format:"%%Y-%%m-%%d %%H:%%M:%%S" --pretty=format:"  %%ad  %%h  %%s"
+    ) else (
+        git log !H_OLD!^..!H_NEW! --date=format:"%%Y-%%m-%%d %%H:%%M:%%S" --pretty=format:"  %%ad  %%h  %%s"
+    )
+    echo.
+    echo.
+    echo # ============================================================
+    echo # DIFF COMPLETO
+    echo # ============================================================
+    echo.
+    if "!IS_WORK!"=="1" (
+        git diff !H_OLD!
+    ) else (
+        git diff !H_OLD! !H_NEW!
+    )
+    echo.
+    echo.
+    echo # ============================================================
+    echo # ESTADO ACTUAL (sin commitear)
+    echo # ============================================================
+    echo.
+    git status -short
+) > "!REPORT!" 2>&1
+
+REM - 9. Resumen -
+echo   !C_GREEN![OK]!C_RESET! Reporte generado
+echo.
+for %%f in ("!REPORT!") do set "SIZE=%%~zf"
+for /f %%l in ('find /c /v "" ^< "!REPORT!"') do set "LINES=%%l"
+
+echo       !C_GRAY!Archivo:!C_RESET!  !C_WHITE!!REPORT!!C_RESET!
+echo       !C_GRAY!Tamano:!C_RESET!   !C_WHITE!!SIZE! bytes!C_RESET!
+echo       !C_GRAY!Lineas:!C_RESET!   !C_WHITE!!LINES!!C_RESET!
+echo.
+
+REM - 10. Abrir -
+where code >nul 2>nul
+if not errorlevel 1 (
+    set "OPEN="
+    set /p "OPEN=  !C_BCYAN!Abrir en VS Code?!C_RESET! !C_GRAY![S/n]!C_RESET!: "
+    if /i not "!OPEN!"=="n" (
+        echo   !C_GRAY!Abriendo...!C_RESET!
+        code "!REPORT!"
+    )
+) else (
+    echo   !C_GRAY![INFO] VS Code CLI no disponible.!C_RESET!
+)
+
+echo.
+goto :end
+
+REM ============================================================
+REM   :help
+REM ============================================================
+:help
+echo.
+echo   !C_CYAN!============================================!C_RESET!
+echo   !C_BCYAN! AUDITAR!C_RESET! !C_GRAY!- Ayuda!C_RESET!
+echo   !C_CYAN!============================================!C_RESET!
+echo.
+echo   !C_BCYAN!USO:!C_RESET!
+echo     !C_WHITE!auditar.cmd!C_RESET!           Modo interactivo
+echo     !C_WHITE!auditar.cmd -help!C_RESET!    Esta ayuda
+echo.
+echo   !C_BCYAN!QUE HACE:!C_RESET!
+echo     !C_GRAY!Genera un reporte .txt en audits/ con los cambios!C_RESET!
+echo     !C_GRAY!entre dos puntos del historial Git.!C_RESET!
+echo.
+echo   !C_BCYAN!MODOS:!C_RESET!
+echo     !C_YELLOW!0,W!C_RESET!      !C_GRAY!Comparar ultimo commit vs estado actual!C_RESET!  !C_GREEN![recomendado]!C_RESET!
+echo     !C_YELLOW!0,3!C_RESET!      !C_GRAY!Comparar commit 0 vs commit 3!C_RESET!
+echo     !C_YELLOW!0-3!C_RESET!      !C_GRAY!Alias de 0,3!C_RESET!
+echo     !C_YELLOW![Enter]!C_RESET!  !C_GRAY!Solo ver historial!C_RESET!
+echo.
+echo   !C_BCYAN!EJEMPLOS:!C_RESET!
+echo     !C_WHITE!auditar.cmd!C_RESET!
+echo       !C_GRAY!Cuantos commits? 10!C_RESET!
+echo       !C_GRAY!Rango: 0,W!C_RESET!
+echo       !C_GRAY!-> audits\audit_2026-09-12_163200_0-WORK.txt!C_RESET!
+echo.
+echo   !C_BCYAN!SALIDA:!C_RESET!
+echo     !C_GRAY!Los reportes se guardan en audits\!C_RESET!
+echo     !C_GRAY!(excluida del repo por .gitignore^)!C_RESET!
+echo.
+goto :end
+
+:end
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   Sesion interactiva. Escribe 'exit' para cerrar.
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/commands/historial.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! HISTORIAL!C_RS! !C_GY!- Vista rapida del proyecto!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+
+REM --- COMMITS ---
+if not exist ".git" (
+    echo   !C_RE![X]!C_RS! Sin repositorio Git.
+    goto :tags
+)
+
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! ULTIMOS 20 COMMITS!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_GY! IDX    FECHA                 HASH      MENSAJE!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+
+git log -n 20 --date=format:"%%Y-%%m-%%d %%H:%%M:%%S" --pretty=format:"%%h %%ad %%s" > "%TEMP%\fgh_log.txt" 2>nul
+
+set "IDX=0"
+for /f "delims=" %%L in ('type "%TEMP%\fgh_log.txt"') do (
+    set "LINE=%%L"
+    set "HASH=!LINE:~0,7!"
+    set "DT=!LINE:~8,19!"
+    set "MSG=!LINE:~28!"
+    echo   !C_YE![!IDX!]!C_RS! !C_GY!!DT!!C_RS!  !C_YE!!HASH!!C_RS!  !C_WH!!MSG!!C_RS!
+    set /a IDX+=1
+)
+del "%TEMP%\fgh_log.txt" >nul 2>nul
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo.
+
+:tags
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! TAGS!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+if exist ".git" git tag -l
+echo.
+
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! SNAPSHOTS!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+if exist "versiones" goto :show_snaps
+echo   !C_GY!sin snapshots!C_RS!
+goto :end_snaps
+
+:show_snaps
+dir /b /o-n "versiones" 2>nul
+
+:end_snaps
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo.
+
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/commands/push.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI (con fallback) ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! SUBIR!C_RS! !C_GY!- Push a GitHub!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+
+if not exist ".git" (
+    echo   !C_RE![X]!C_RS! No hay repositorio Git. Ejecuta: !C_WH!init.cmd!C_RS!
+    call :shell_if_double_click
+    exit /b 1
+)
+
+git diff --cached --quiet
+set "STAGED=!ERRORLEVEL!"
+git diff --quiet
+set "UNSTAGED=!ERRORLEVEL!"
+
+if !STAGED! NEQ 0 goto :has_changes
+if !UNSTAGED! NEQ 0 goto :has_changes
+goto :check_remote
+
+:has_changes
+echo   !C_YE![!]!C_RS! Hay cambios sin commitear.
+echo.
+set "SAVE="
+set /p "SAVE=  !C_BC!Guardar cambios primero?!C_RS! !C_GY![S/n]!C_RS!: "
+if /i "!SAVE!"=="n" goto :check_remote
+echo.
+set "SKIP_HISTORIAL=1"
+set "NO_PAUSE=1"
+call "%~dp0save.cmd"
+set "SKIP_HISTORIAL="
+set "NO_PAUSE="
+echo.
+
+:check_remote
+git remote get-url origin >nul 2>nul
+if errorlevel 1 (
+    echo   !C_RE![X]!C_RS! No hay remote 'origin' configurado.
+    echo.
+    echo   !C_GY!Para vincular tu repo a GitHub:!C_RS!
+    echo.
+    echo     !C_WH!git remote add origin https://github.com/TU-USUARIO/TU-REPO.git!C_RS!
+    echo.
+    call :shell_if_double_click
+    exit /b 1
+)
+
+echo   !C_GY!Subiendo a GitHub...!C_RS!
+echo.
+
+git push -u origin main --follow-tags
+set "RC=!ERRORLEVEL!"
+
+echo.
+if !RC! EQU 0 (
+    echo   !C_GR![OK]!C_RS! Push completado
+) else (
+    echo   !C_RE![ERROR]!C_RS! Push fallo con codigo !RC!
+)
+echo.
+
+set "NO_PAUSE=1"
+call "%~dp0historial.cmd"
+set "NO_PAUSE="
+
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/commands/save.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+if not exist ".git" (
+    echo   !C_RE![X]!C_RS! No hay repositorio Git. Ejecuta: !C_WH!init.cmd!C_RS!
+    exit /b 1
+)
+
+git add -A >nul 2>nul
+git diff --cached --quiet
+if not errorlevel 1 (
+    echo   !C_GY!Sin cambios para guardar.!C_RS!
+    exit /b 0
+)
+
+echo.
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_BC! GUARDAR!C_RS! !C_GY!- Commit local!C_RS!
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo.
+echo   !C_GY!Archivos a guardar:!C_RS!
+git diff --cached --name-only | findstr /n "^"
+echo.
+echo   !C_GY!Evita usar: " # : + / , en el mensaje!C_RS!
+echo.
+echo   !C_BC!Mensaje del commit!C_RS! !C_GY![Enter = Sin definir]!C_RS!
+set "MSG="
+set /p MSG=
+if "!MSG!"=="" set "MSG=Sin definir"
+
+git commit -q -m "!MSG!"
+if errorlevel 1 (
+    echo.
+    echo   !C_RE![X]!C_RS! Commit fallo. Revisa el mensaje.
+    exit /b 1
+)
+echo.
+echo   !C_GR![OK]!C_RS! Commit: !C_WH!!MSG!!C_RS!
+echo.
+
+if "%SKIP_HISTORIAL%"=="1" goto :skip_hist
+set "NO_PAUSE=1"
+call "%~dp0historial.cmd"
+set "NO_PAUSE="
+:skip_hist
+
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/commands/snapshots.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI (con fallback) ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+REM --- Args ---
+if /i "%~1"=="ayuda"  goto :ayuda
+if /i "%~1"=="--help" goto :ayuda
+if /i "%~1"=="-h"     goto :ayuda
+if /i "%~1"=="listar" goto :listar
+if /i "%~1"=="crear"  goto :crear
+if /i "%~1"=="volver" goto :volver_arg
+goto :menu
+
+REM ============================================================
+REM   MENU PRINCIPAL
+REM ============================================================
+:menu
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! SNAPSHOTS!C_RS! !C_GY!- Copias de seguridad!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+echo   !C_GY!Un snapshot es una copia completa del proyecto.!C_RS!
+echo   !C_GY!Sirve para volver atras si algo se rompe.!C_RS!
+echo.
+
+call :count
+if !SNAP_COUNT! EQU 0 (
+    echo   !C_GY!No hay snapshots todavia.!C_RS!
+) else (
+    echo   !C_CY!.!C_RS! !C_GY!Snapshots disponibles:!C_RS! !C_WH!!SNAP_COUNT!!C_RS!
+    echo.
+    call :list_short
+)
+echo.
+
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_BC! QUE QUIERES HACER?!C_RS!
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_YE![c]!C_RS! Crear snapshot
+if !SNAP_COUNT! GTR 0 (
+    echo   !C_YE![v]!C_RS! Volver a un snapshot
+)
+echo   !C_YE![l]!C_RS! Listar con detalles
+echo   !C_YE![Enter]!C_RS! Salir
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo.
+
+set "ACTION="
+set /p "ACTION=  !C_BC!Opcion!C_RS!: "
+
+if /i "!ACTION!"=="c" goto :crear
+if /i "!ACTION!"=="v" goto :volver_prompt
+if /i "!ACTION!"=="l" goto :listar
+goto :end
+
+REM ============================================================
+REM   CREAR SNAPSHOT
+REM ============================================================
+:crear
+echo.
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_BC! CREAR SNAPSHOT!C_RS!
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo.
+echo   !C_GY!Copia todo el proyecto en versiones\!C_RS!
+echo   !C_GY!Excluye: .git, versiones, node_modules, audits, etc.!C_RS!
+echo.
+
+set "SNAP_NAME="
+set /p "SNAP_NAME=  !C_BC!Nombre!C_RS! !C_GY![Enter=Sin definir]!C_RS!: "
+if "!SNAP_NAME!"=="" set "SNAP_NAME=Sin definir"
+
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set "TS=%%i"
+set "DEST=versiones\!TS!_!SNAP_NAME!"
+
+if not exist "versiones" mkdir "versiones"
+if not exist "!DEST!" mkdir "!DEST!"
+
+echo.
+echo   !C_GY!Copiando archivos...!C_RS!
+robocopy "." "!DEST!" /E /XD .git versiones old_versions backup backups node_modules __pycache__ venv .venv env dist build out cache .cache .parcel-cache .vite .vscode .idea audits /XF *.log *.tmp *.bak *.orig Thumbs.db .DS_Store /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+set "RC=!ERRORLEVEL!"
+
+echo.
+if !RC! GEQ 8 (
+    echo   !C_RE![X]!C_RS! Robocopy fallo con codigo !RC!
+    goto :end
+)
+
+set "FCOUNT=0"
+for /f %%c in ('dir /b /s "!DEST!" 2^>nul ^| find /c /v ""') do set "FCOUNT=%%c"
+
+echo   !C_GR![OK]!C_RS! Snapshot creado
+echo.
+echo       !C_GY!Ubicacion:!C_RS!  !C_WH!!DEST!!C_RS!
+echo       !C_GY!Archivos:!C_RS!   !C_WH!!FCOUNT!!C_RS!
+echo.
+
+goto :end
+
+REM ============================================================
+REM   LISTAR (short, para menu)
+REM ============================================================
+:list_short
+set "IDX=0"
+for /f "delims=" %%D in ('dir /b /o-n "versiones" 2^>nul') do (
+    if !IDX! LSS 3 (
+        echo       !C_YE![!IDX!]!C_RS! !C_WH!%%D!C_RS!
+    )
+    set /a IDX+=1
+)
+if !IDX! GTR 3 (
+    echo       !C_GY!... y !IDX! mas en total!C_RS!
+)
+goto :eof
+
+REM ============================================================
+REM   LISTAR (full)
+REM ============================================================
+:listar
+call :count
+if !SNAP_COUNT! EQU 0 (
+    echo.
+    echo   !C_GY!No hay snapshots. Crea uno con:!C_RS! !C_WH!snapshots.cmd crear!C_RS!
+    goto :end
+)
+
+echo.
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! SNAPSHOTS DISPONIBLES!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_GY! IDX   NOMBRE                                       ARCHIVOS!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+
+set "IDX=0"
+for /f "delims=" %%D in ('dir /b /o-n "versiones" 2^>nul') do (
+    set "S_!IDX!=%%D"
+    set "FC=0"
+    for /f %%c in ('dir /b /s "versiones\%%D" 2^>nul ^| find /c /v ""') do set "FC=%%c"
+    echo   !C_YE![!IDX!]!C_RS!  !C_WH!%%D!C_RS!  !C_GY!(!FC! archivos)!C_RS!
+    set /a IDX+=1
+)
+
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_GY!Total: !SNAP_COUNT! snapshots!C_RS!
+echo.
+goto :end
+
+REM ============================================================
+REM   VOLVER (prompt)
+REM ============================================================
+:volver_prompt
+call :count
+if !SNAP_COUNT! EQU 0 (
+    echo   !C_RE![X]!C_RS! No hay snapshots.
+    goto :end
+)
+
+call :listar_body
+
+set "RESTORE_IDX="
+set /p "RESTORE_IDX=  !C_BC!Indice a restaurar!C_RS! !C_GY![0-!SNAP_COUNT!-1]!C_RS!: "
+if "!RESTORE_IDX!"=="" goto :end
+
+call :do_restore "!RESTORE_IDX!"
+goto :end
+
+:volver_arg
+if "%~2"=="" (
+    echo   !C_RE![X]!C_RS! Falta el indice.
+    echo   !C_GY!Uso: snapshots.cmd volver <indice>!C_RS!
+    goto :end
+)
+call :listar_body
+call :do_restore "%~2"
+goto :end
+
+REM Cuerpo compartido de listado
+:listar_body
+echo.
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! SNAPSHOTS DISPONIBLES!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+set "IDX=0"
+for /f "delims=" %%D in ('dir /b /o-n "versiones" 2^>nul') do (
+    set "S_!IDX!=%%D"
+    echo   !C_YE![!IDX!]!C_RS!  !C_WH!%%D!C_RS!
+    set /a IDX+=1
+)
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo.
+goto :eof
+
+REM ============================================================
+REM   DO RESTORE
+REM ============================================================
+:do_restore
+set "TARGET=%~1"
+set "SNAP_NAME=!S_%TARGET%!"
+
+if "!SNAP_NAME!"=="" (
+    echo   !C_RE![X]!C_RS! Indice !TARGET! no existe.
+    goto :eof
+)
+
+set "SNAP_PATH=versiones\!SNAP_NAME!"
+if not exist "!SNAP_PATH!" (
+    echo   !C_RE![X]!C_RS! Snapshot no encontrado: !SNAP_PATH!
+    goto :eof
+)
+
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_BC! CONFIRMAR RESTAURACION!C_RS!
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo.
+echo       !C_GY!Snapshot:!C_RS!  !C_WH!!SNAP_NAME!!C_RS!
+echo       !C_GY!Modo:!C_RS!      !C_WH!overlay (no borra archivos)!C_RS!
+echo.
+echo   !C_GY!Se creara un backup automatico antes de restaurar.!C_RS!
+echo   !C_YE!ATENCION: los cambios actuales pueden perderse.!C_RS!
+echo.
+
+set "CONFIRM="
+set /p "CONFIRM=  !C_BC!Escribe SI para confirmar!C_RS!: "
+if /i not "!CONFIRM!"=="SI" (
+    echo   !C_GY!Cancelado.!C_RS!
+    goto :eof
+)
+
+REM --- Backup pre-restore ---
+echo.
+echo   !C_GY!Creando backup de seguridad...!C_RS!
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set "TS=%%i"
+set "PREBK=versiones\!TS!_pre-restore"
+
+if not exist "!PREBK!" mkdir "!PREBK!"
+robocopy "." "!PREBK!" /E /XD .git versiones old_versions backup backups node_modules __pycache__ venv .venv env dist build out cache .cache .parcel-cache .vite .vscode .idea audits /XF *.log *.tmp *.bak *.orig Thumbs.db .DS_Store /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+echo   !C_GR![OK]!C_RS! Backup: !C_WH!!PREBK!!C_RS!
+echo.
+
+REM --- Restore ---
+echo   !C_GY!Restaurando archivos...!C_RS!
+robocopy "!SNAP_PATH!" "." /E /XD .git versiones audits /XF *.log *.tmp /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+set "RC=!ERRORLEVEL!"
+
+echo.
+if !RC! GEQ 8 (
+    echo   !C_RE![X]!C_RS! Restauracion fallo con codigo !RC!
+    echo   !C_GY!Puedes volver al estado previo con:!C_RS! !C_WH!snapshots.cmd volver!C_RS!
+    goto :eof
+)
+
+echo   !C_GR![OK]!C_RS! Snapshot restaurado.
+echo.
+echo   !C_GY!Si algo salio mal, tu estado previo esta en:!C_RS!
+echo       !C_WH!!PREBK!!C_RS!
+echo.
+goto :eof
+
+REM ============================================================
+REM   CONTAR
+REM ============================================================
+:count
+set "SNAP_COUNT=0"
+if exist "versiones" (
+    for /f %%c in ('dir /b /ad "versiones" 2^>nul ^| find /c /v ""') do set "SNAP_COUNT=%%c"
+)
+goto :eof
+
+REM ============================================================
+REM   AYUDA
+REM ============================================================
+:ayuda
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! SNAPSHOTS!C_RS! !C_GY!- Ayuda!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+echo   !C_BC!USO:!C_RS!
+echo     !C_WH!snapshots.cmd!C_RS!               Menu interactivo
+echo     !C_WH!snapshots.cmd crear!C_RS!         Crear snapshot
+echo     !C_WH!snapshots.cmd listar!C_RS!        Listar snapshots
+echo     !C_WH!snapshots.cmd volver <idx>!C_RS!  Restaurar por indice
+echo     !C_WH!snapshots.cmd --help!C_RS!        Esta ayuda
+echo.
+echo   !C_BC!FLUJO TIPICO:!C_RS!
+echo     !C_GY!1. Antes de un cambio riesgoso:!C_RS!
+echo          !C_WH!snapshots.cmd crear!C_RS!   !C_GY!(nombre: antes de refactor)!C_RS!
+echo     !C_GY!2. Haces los cambios...!C_RS!
+echo     !C_GY!3. Si algo se rompe:!C_RS!
+echo          !C_WH!snapshots.cmd volver 0!C_RS!
+echo.
+echo   !C_BC!SEGURIDAD:!C_RS!
+echo     !C_GY!- Preview antes de restaurar!C_RS!
+echo     !C_GY!- Confirmacion con "SI" mayusculas!C_RS!
+echo     !C_GY!- Backup automatico pre-restore!C_RS!
+echo     !C_GY!- Modo overlay (no borra archivos)^^!C_RS!
+echo.
+goto :end
+
+:end
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/templates/abrir.cmd.tpl">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI (con fallback) ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+where code >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo   !C_RE![X]!C_RS! VS Code CLI no esta en el PATH.
+    echo.
+    echo   !C_GY!Instala:!C_RS!
+    echo      !C_WH!1.!C_RS! Abre VS Code
+    echo      !C_WH!2.!C_RS! Ctrl+Shift+P
+    echo      !C_WH!3.!C_RS! "Shell Command: Install 'code' command in PATH"
+    echo.
+    call :shell_if_double_click
+    exit /b 1
+)
+
+if "%~1"=="" (
+    echo   !C_GY!Abriendo proyecto en VS Code...!C_RS!
+    code .
+) else (
+    echo   !C_GY!Abriendo en VS Code:!C_RS! !C_WH!%*!C_RS!
+    code %*
+)
+
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/templates/gitignore.tpl">
+# ==== Sistema operativo ====
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+.DS_Store
+
+# ==== Editor / IDE ====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ==== Node.js ====
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# ==== Python ====
+__pycache__/
+*.py[cod]
+.Python
+venv/
+.venv/
+env/
+.env
+
+# ==== Rust ====
+target/
+Cargo.lock
+
+# ==== Go ====
+*.test
+*.out
+
+# ==== Build / dist ====
+dist/
+build/
+out/
+.cache/
+.parcel-cache/
+.vite/
+
+# ==== Modelos / cache IA ====
+*.onnx
+*.bin
+*.wasm
+*.pb
+models/
+cache/
+.huggingface/
+
+# ==== forgeGit ====
+.forge/
+forge.cmd
+versiones/
+versiones*/
+audits/
+old_versions/
+backup/
+backups/
+
+# ==== Temporales ====
+*.log
+*.tmp
+*.bak
+*.orig
+
+# ==== Capturas ====
+screenshots/
+capturas/
+test-output/
+</file>
+
+<file path=".forge/templates/historial.cmd.tpl">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! HISTORIAL!C_RS! !C_GY!- Vista rapida del proyecto!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+
+REM --- COMMITS ---
+if not exist ".git" (
+    echo   !C_RE![X]!C_RS! Sin repositorio Git.
+    goto :tags
+)
+
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! ULTIMOS 20 COMMITS!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_GY! IDX    FECHA                 HASH      MENSAJE!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+
+git log -n 20 --date=format:"%%Y-%%m-%%d %%H:%%M:%%S" --pretty=format:"%%h %%ad %%s" > "%TEMP%\fgh_log.txt" 2>nul
+
+set "IDX=0"
+for /f "delims=" %%L in ('type "%TEMP%\fgh_log.txt"') do (
+    set "LINE=%%L"
+    set "HASH=!LINE:~0,7!"
+    set "DT=!LINE:~8,19!"
+    set "MSG=!LINE:~28!"
+    echo   !C_YE![!IDX!]!C_RS! !C_GY!!DT!!C_RS!  !C_YE!!HASH!!C_RS!  !C_WH!!MSG!!C_RS!
+    set /a IDX+=1
+)
+del "%TEMP%\fgh_log.txt" >nul 2>nul
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo.
+
+:tags
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! TAGS!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+if exist ".git" git tag -l
+echo.
+
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! SNAPSHOTS!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+if exist "versiones" goto :show_snaps
+echo   !C_GY!sin snapshots!C_RS!
+goto :end_snaps
+
+:show_snaps
+dir /b /o-n "versiones" 2>nul
+
+:end_snaps
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo.
+
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/templates/push.cmd.tpl">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI (con fallback) ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! PUSH!C_RS! !C_GY!- Push a GitHub!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+
+if not exist ".git" (
+    echo   !C_RE![X]!C_RS! No hay repositorio Git. Ejecuta: !C_WH!init.cmd!C_RS!
+    call :shell_if_double_click
+    exit /b 1
+)
+
+git diff --cached --quiet
+set "STAGED=!ERRORLEVEL!"
+git diff --quiet
+set "UNSTAGED=!ERRORLEVEL!"
+
+if !STAGED! NEQ 0 goto :has_changes
+if !UNSTAGED! NEQ 0 goto :has_changes
+goto :check_remote
+
+:has_changes
+echo   !C_YE![!]!C_RS! Hay cambios sin commitear.
+echo.
+set "SAVE="
+set /p "SAVE=  !C_BC!Guardar cambios primero?!C_RS! !C_GY![S/n]!C_RS!: "
+if /i "!SAVE!"=="n" goto :check_remote
+echo.
+set "SKIP_HISTORIAL=1"
+set "NO_PAUSE=1"
+call "%~dp0save.cmd"
+set "SKIP_HISTORIAL="
+set "NO_PAUSE="
+echo.
+
+:check_remote
+git remote get-url origin >nul 2>nul
+if errorlevel 1 (
+    echo   !C_RE![X]!C_RS! No hay remote 'origin' configurado.
+    echo.
+    echo   !C_GY!Para vincular tu repo a GitHub:!C_RS!
+    echo.
+    echo     !C_WH!git remote add origin https://github.com/TU-USUARIO/TU-REPO.git!C_RS!
+    echo.
+    call :shell_if_double_click
+    exit /b 1
+)
+
+echo   !C_GY!Subiendo a GitHub...!C_RS!
+echo.
+
+git push -u origin main --follow-tags
+set "RC=!ERRORLEVEL!"
+
+echo.
+if !RC! EQU 0 (
+    echo   !C_GR![OK]!C_RS! Push completado
+) else (
+    echo   !C_RE![ERROR]!C_RS! Push fallo con codigo !RC!
+)
+echo.
+
+set "NO_PAUSE=1"
+call "%~dp0historial.cmd"
+set "NO_PAUSE="
+
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/templates/readme.md.tpl">
+# {{PROJECT_NAME}}
+
+Proyecto inicializado con `forge.cmd`.
+
+## Estructura
+
+- `forge.cmd` - Menu interactivo + CLI
+- `.forge/` - Infraestructura (helpers, templates, lib)
+
+## Comandos
+
+### CLI directo
+
+    forge           Menu interactivo
+    forge save      Commit de cambios
+    forge push      Push a GitHub
+    forge log       Ver commits recientes
+    forge snap      Crear/restaurar snapshots
+    forge audit     Generar reporte diff
+    forge open      Abrir en VS Code
+    forge help      Ayuda completa
+
+### Helper scripts en .forge/commands/
+
+- save.cmd - Commit
+- push.cmd - Push a GitHub
+- snapshots.cmd - Backups
+- historial.cmd - Log
+- auditar.cmd - Reportes
+- abrir.cmd - VS Code
+
+---
+
+Generado por forge-git v{{FG_VERSION}}
+</file>
+
+<file path=".forge/templates/snapshots.cmd.tpl">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Colores ANSI (con fallback) ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+REM --- Args ---
+if /i "%~1"=="ayuda"  goto :ayuda
+if /i "%~1"=="--help" goto :ayuda
+if /i "%~1"=="-h"     goto :ayuda
+if /i "%~1"=="listar" goto :listar
+if /i "%~1"=="crear"  goto :crear
+if /i "%~1"=="volver" goto :volver_arg
+goto :menu
+
+REM ============================================================
+REM   MENU PRINCIPAL
+REM ============================================================
+:menu
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! SNAPSHOTS!C_RS! !C_GY!- Copias de seguridad!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+echo   !C_GY!Un snapshot es una copia completa del proyecto.!C_RS!
+echo   !C_GY!Sirve para volver atras si algo se rompe.!C_RS!
+echo.
+
+call :count
+if !SNAP_COUNT! EQU 0 (
+    echo   !C_GY!No hay snapshots todavia.!C_RS!
+) else (
+    echo   !C_CY!.!C_RS! !C_GY!Snapshots disponibles:!C_RS! !C_WH!!SNAP_COUNT!!C_RS!
+    echo.
+    call :list_short
+)
+echo.
+
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_BC! QUE QUIERES HACER?!C_RS!
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_YE![c]!C_RS! Crear snapshot
+if !SNAP_COUNT! GTR 0 (
+    echo   !C_YE![v]!C_RS! Volver a un snapshot
+)
+echo   !C_YE![l]!C_RS! Listar con detalles
+echo   !C_YE![Enter]!C_RS! Salir
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo.
+
+set "ACTION="
+set /p "ACTION=  !C_BC!Opcion!C_RS!: "
+
+if /i "!ACTION!"=="c" goto :crear
+if /i "!ACTION!"=="v" goto :volver_prompt
+if /i "!ACTION!"=="l" goto :listar
+goto :end
+
+REM ============================================================
+REM   CREAR SNAPSHOT
+REM ============================================================
+:crear
+echo.
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_BC! CREAR SNAPSHOT!C_RS!
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo.
+echo   !C_GY!Copia todo el proyecto en versiones\!C_RS!
+echo   !C_GY!Excluye: .git, versiones, node_modules, audits, etc.!C_RS!
+echo.
+
+set "SNAP_NAME="
+set /p "SNAP_NAME=  !C_BC!Nombre!C_RS! !C_GY![Enter=Sin definir]!C_RS!: "
+if "!SNAP_NAME!"=="" set "SNAP_NAME=Sin definir"
+
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set "TS=%%i"
+set "DEST=versiones\!TS!_!SNAP_NAME!"
+
+if not exist "versiones" mkdir "versiones"
+if not exist "!DEST!" mkdir "!DEST!"
+
+echo.
+echo   !C_GY!Copiando archivos...!C_RS!
+robocopy "." "!DEST!" /E /XD .git versiones old_versions backup backups node_modules __pycache__ venv .venv env dist build out cache .cache .parcel-cache .vite .vscode .idea audits /XF *.log *.tmp *.bak *.orig Thumbs.db .DS_Store /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+set "RC=!ERRORLEVEL!"
+
+echo.
+if !RC! GEQ 8 (
+    echo   !C_RE![X]!C_RS! Robocopy fallo con codigo !RC!
+    goto :end
+)
+
+set "FCOUNT=0"
+for /f %%c in ('dir /b /s "!DEST!" 2^>nul ^| find /c /v ""') do set "FCOUNT=%%c"
+
+echo   !C_GR![OK]!C_RS! Snapshot creado
+echo.
+echo       !C_GY!Ubicacion:!C_RS!  !C_WH!!DEST!!C_RS!
+echo       !C_GY!Archivos:!C_RS!   !C_WH!!FCOUNT!!C_RS!
+echo.
+
+goto :end
+
+REM ============================================================
+REM   LISTAR (short, para menu)
+REM ============================================================
+:list_short
+set "IDX=0"
+for /f "delims=" %%D in ('dir /b /o-n "versiones" 2^>nul') do (
+    if !IDX! LSS 3 (
+        echo       !C_YE![!IDX!]!C_RS! !C_WH!%%D!C_RS!
+    )
+    set /a IDX+=1
+)
+if !IDX! GTR 3 (
+    echo       !C_GY!... y !IDX! mas en total!C_RS!
+)
+goto :eof
+
+REM ============================================================
+REM   LISTAR (full)
+REM ============================================================
+:listar
+call :count
+if !SNAP_COUNT! EQU 0 (
+    echo.
+    echo   !C_GY!No hay snapshots. Crea uno con:!C_RS! !C_WH!snapshots.cmd crear!C_RS!
+    goto :end
+)
+
+echo.
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! SNAPSHOTS DISPONIBLES!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_GY! IDX   NOMBRE                                       ARCHIVOS!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+
+set "IDX=0"
+for /f "delims=" %%D in ('dir /b /o-n "versiones" 2^>nul') do (
+    set "S_!IDX!=%%D"
+    set "FC=0"
+    for /f %%c in ('dir /b /s "versiones\%%D" 2^>nul ^| find /c /v ""') do set "FC=%%c"
+    echo   !C_YE![!IDX!]!C_RS!  !C_WH!%%D!C_RS!  !C_GY!(!FC! archivos)!C_RS!
+    set /a IDX+=1
+)
+
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_GY!Total: !SNAP_COUNT! snapshots!C_RS!
+echo.
+goto :end
+
+REM ============================================================
+REM   VOLVER (prompt)
+REM ============================================================
+:volver_prompt
+call :count
+if !SNAP_COUNT! EQU 0 (
+    echo   !C_RE![X]!C_RS! No hay snapshots.
+    goto :end
+)
+
+call :listar_body
+
+set "RESTORE_IDX="
+set /p "RESTORE_IDX=  !C_BC!Indice a restaurar!C_RS! !C_GY![0-!SNAP_COUNT!-1]!C_RS!: "
+if "!RESTORE_IDX!"=="" goto :end
+
+call :do_restore "!RESTORE_IDX!"
+goto :end
+
+:volver_arg
+if "%~2"=="" (
+    echo   !C_RE![X]!C_RS! Falta el indice.
+    echo   !C_GY!Uso: snapshots.cmd volver <indice>!C_RS!
+    goto :end
+)
+call :listar_body
+call :do_restore "%~2"
+goto :end
+
+REM Cuerpo compartido de listado
+:listar_body
+echo.
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo   !C_BC! SNAPSHOTS DISPONIBLES!C_RS!
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+set "IDX=0"
+for /f "delims=" %%D in ('dir /b /o-n "versiones" 2^>nul') do (
+    set "S_!IDX!=%%D"
+    echo   !C_YE![!IDX!]!C_RS!  !C_WH!%%D!C_RS!
+    set /a IDX+=1
+)
+echo   !C_CY!-------------------------------------------------------------!C_RS!
+echo.
+goto :eof
+
+REM ============================================================
+REM   DO RESTORE
+REM ============================================================
+:do_restore
+set "TARGET=%~1"
+set "SNAP_NAME=!S_%TARGET%!"
+
+if "!SNAP_NAME!"=="" (
+    echo   !C_RE![X]!C_RS! Indice !TARGET! no existe.
+    goto :eof
+)
+
+set "SNAP_PATH=versiones\!SNAP_NAME!"
+if not exist "!SNAP_PATH!" (
+    echo   !C_RE![X]!C_RS! Snapshot no encontrado: !SNAP_PATH!
+    goto :eof
+)
+
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo   !C_BC! CONFIRMAR RESTAURACION!C_RS!
+echo   !C_CY!------------------------------------------------------------!C_RS!
+echo.
+echo       !C_GY!Snapshot:!C_RS!  !C_WH!!SNAP_NAME!!C_RS!
+echo       !C_GY!Modo:!C_RS!      !C_WH!overlay (no borra archivos)!C_RS!
+echo.
+echo   !C_GY!Se creara un backup automatico antes de restaurar.!C_RS!
+echo   !C_YE!ATENCION: los cambios actuales pueden perderse.!C_RS!
+echo.
+
+set "CONFIRM="
+set /p "CONFIRM=  !C_BC!Escribe SI para confirmar!C_RS!: "
+if /i not "!CONFIRM!"=="SI" (
+    echo   !C_GY!Cancelado.!C_RS!
+    goto :eof
+)
+
+REM --- Backup pre-restore ---
+echo.
+echo   !C_GY!Creando backup de seguridad...!C_RS!
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set "TS=%%i"
+set "PREBK=versiones\!TS!_pre-restore"
+
+if not exist "!PREBK!" mkdir "!PREBK!"
+robocopy "." "!PREBK!" /E /XD .git versiones old_versions backup backups node_modules __pycache__ venv .venv env dist build out cache .cache .parcel-cache .vite .vscode .idea audits /XF *.log *.tmp *.bak *.orig Thumbs.db .DS_Store /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+echo   !C_GR![OK]!C_RS! Backup: !C_WH!!PREBK!!C_RS!
+echo.
+
+REM --- Restore ---
+echo   !C_GY!Restaurando archivos...!C_RS!
+robocopy "!SNAP_PATH!" "." /E /XD .git versiones audits /XF *.log *.tmp /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+set "RC=!ERRORLEVEL!"
+
+echo.
+if !RC! GEQ 8 (
+    echo   !C_RE![X]!C_RS! Restauracion fallo con codigo !RC!
+    echo   !C_GY!Puedes volver al estado previo con:!C_RS! !C_WH!snapshots.cmd volver!C_RS!
+    goto :eof
+)
+
+echo   !C_GR![OK]!C_RS! Snapshot restaurado.
+echo.
+echo   !C_GY!Si algo salio mal, tu estado previo esta en:!C_RS!
+echo       !C_WH!!PREBK!!C_RS!
+echo.
+goto :eof
+
+REM ============================================================
+REM   CONTAR
+REM ============================================================
+:count
+set "SNAP_COUNT=0"
+if exist "versiones" (
+    for /f %%c in ('dir /b /ad "versiones" 2^>nul ^| find /c /v ""') do set "SNAP_COUNT=%%c"
+)
+goto :eof
+
+REM ============================================================
+REM   AYUDA
+REM ============================================================
+:ayuda
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! SNAPSHOTS!C_RS! !C_GY!- Ayuda!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+echo   !C_BC!USO:!C_RS!
+echo     !C_WH!snapshots.cmd!C_RS!               Menu interactivo
+echo     !C_WH!snapshots.cmd crear!C_RS!         Crear snapshot
+echo     !C_WH!snapshots.cmd listar!C_RS!        Listar snapshots
+echo     !C_WH!snapshots.cmd volver <idx>!C_RS!  Restaurar por indice
+echo     !C_WH!snapshots.cmd --help!C_RS!        Esta ayuda
+echo.
+echo   !C_BC!FLUJO TIPICO:!C_RS!
+echo     !C_GY!1. Antes de un cambio riesgoso:!C_RS!
+echo          !C_WH!snapshots.cmd crear!C_RS!   !C_GY!(nombre: antes de refactor)!C_RS!
+echo     !C_GY!2. Haces los cambios...!C_RS!
+echo     !C_GY!3. Si algo se rompe:!C_RS!
+echo          !C_WH!snapshots.cmd volver 0!C_RS!
+echo.
+echo   !C_BC!SEGURIDAD:!C_RS!
+echo     !C_GY!- Preview antes de restaurar!C_RS!
+echo     !C_GY!- Confirmacion con "SI" mayusculas!C_RS!
+echo     !C_GY!- Backup automatico pre-restore!C_RS!
+echo     !C_GY!- Modo overlay (no borra archivos)^^!C_RS!
+echo.
+goto :end
+
+:end
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   !C_GY!Sesion interactiva. Escribe 'exit' para cerrar.!C_RS!
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path="tools/bump.ps1">
+param([string]$NewVersion)
+
+$ErrorActionPreference = 'Stop'
+Set-Location (Join-Path $PSScriptRoot '..')
+
+$configPath = '.forge\config.cmd'
+$config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8
+
+if ($config -notmatch 'FG_VERSION=([\d\.]+)') {
+    Write-Host '  [X] No se pudo leer FG_VERSION de .forge\config.cmd'
+    exit 1
+}
+$oldVersion = $Matches[1]
+
+if (-not $NewVersion) {
+    $parts = $oldVersion -split '\.'
+    $parts[2] = [int]$parts[2] + 1
+    $NewVersion = $parts -join '.'
+}
+
+Write-Host ''
+Write-Host '  ============================================'
+Write-Host '   Bump Version - forgeGit'
+Write-Host '  ============================================'
+Write-Host ''
+Write-Host "   Version actual: $oldVersion"
+Write-Host "   Version nueva:  $NewVersion"
+Write-Host ''
+
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$updated = 0
+$skipped = 0
+$missing = 0
+
+$targets = @(
+    @{ Path = $configPath; Pattern = 'FG_VERSION=[\d\.]+'; Repl = "FG_VERSION=$NewVersion" },
+    @{ Path = 'README.md'; Pattern = 'Version: [\d\.]+'; Repl = "Version: $NewVersion" },
+    @{ Path = 'tests\test.cmd'; Pattern = 'Tests v[\d\.]+'; Repl = "Tests v$NewVersion" },
+    @{ Path = 'tools\pack.cmd'; Pattern = 'limpia \(v[\d\.]+\)'; Repl = "limpia (v$NewVersion)" },
+    @{ Path = 'tools\release.cmd'; Pattern = 'comprimir \(v[\d\.]+\)'; Repl = "comprimir (v$NewVersion)" }
+)
+
+foreach ($t in $targets) {
+    if (-not (Test-Path $t.Path)) {
+        Write-Host "  [X] $($t.Path) - no existe"
+        $missing++
+        continue
+    }
+    $content = Get-Content -LiteralPath $t.Path -Raw -Encoding UTF8
+    $newContent = $content -replace $t.Pattern, $t.Repl
+    if ($content -eq $newContent) {
+        Write-Host "  [--] $($t.Path) - sin cambios"
+        $skipped++
+    }
+    else {
+        [System.IO.File]::WriteAllText((Resolve-Path $t.Path), $newContent, $utf8)
+        Write-Host "  [OK] $($t.Path)"
+        $updated++
+    }
+}
+
+Write-Host ''
+Write-Host '   Actualizando package.json...'
+& npm version $NewVersion --no-git-tag-version --allow-same-version 2>$null | Out-Null
+
+if ($LASTEXITCODE -eq 0) {
+    Write-Host '  [OK] package.json actualizado'
+}
+else {
+    Write-Host '  [!] npm version fallo, verifica manualmente'
+}
+
+Write-Host ''
+Write-Host '  ============================================'
+Write-Host "   Bump completado: $oldVersion -> $NewVersion"
+Write-Host '  ============================================'
+Write-Host ''
+Write-Host "   Actualizados: $updated | Sin cambios: $skipped | Faltantes: $missing"
+Write-Host ''
+Write-Host '   Siguiente:'
+Write-Host '     .\forge.cmd save'
+Write-Host '     .\forge.cmd push'
+Write-Host '     npm publish'
+Write-Host ''
+</file>
+
+<file path="tools/uninstall.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0"
+
+echo.
+echo   ============================================
+echo    forgeGit - Desinstalación (MODO SEGURO)
+echo   ============================================
+echo.
+
+for %%I in ("%~dp0..") do set "FORGE_HOME=%%~fI"
+set "BIN=%FORGE_HOME%\tools\bin"
+
+REM --- Backup ---
+if not exist "backups" mkdir "backups"
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set "TS=%%i"
+set "BACKUP=%CD%\backups\PATH_backup_%TS%.txt"
+
+echo   [1/2] Backup del PATH actual...
+powershell -NoProfile -Command ^
+    "$old = [Environment]::GetEnvironmentVariable('Path', 'User');" ^
+    "if ($null -eq $old) { $old = '' };" ^
+    "[System.IO.File]::WriteAllText('%BACKUP%', $old, [System.Text.UTF8Encoding]::new($false));" ^
+    "Write-Host '  [OK] Backup: %BACKUP%';"
+echo.
+
+echo   [2/2] Quitando forgeGit del PATH...
+powershell -NoProfile -Command ^
+    "$old = [Environment]::GetEnvironmentVariable('Path', 'User');" ^
+    "if ($null -eq $old) { $old = '' };" ^
+    "$parts = $old -split ';' | Where-Object { $_ -ne '%BIN%' -and $_ -ne '' };" ^
+    "$new = $parts -join ';';" ^
+    "$oldCount = ($old -split ';' | Where-Object { $_ -ne '' }).Count;" ^
+    "$newCount = ($new -split ';' | Where-Object { $_ -ne '' }).Count;" ^
+    "if ($newCount -eq ($oldCount - 1)) {" ^
+    "    [Environment]::SetEnvironmentVariable('Path', $new, 'User');" ^
+    "    Write-Host '  [OK] Removido.';" ^
+    "} elseif ($newCount -eq $oldCount) {" ^
+    "    Write-Host '  [!] No estaba en el PATH.';" ^
+    "} else {" ^
+    "    Write-Host '  [X] Validacion fallo. Sin cambios.';" ^
+    "    exit 1;" ^
+    "}"
+
+echo.
+echo   Backup guardado en: %BACKUP%
+echo.
+echo   Cierra la terminal para aplicar.
+echo.
+pause
+endlocal
+exit /b 0
+</file>
+
+<file path=".forge/lib/ui.cmd">
+@echo off
+REM ============================================================
+REM   forge-git / lib/ui.cmd
+REM   UI helpers
+REM ============================================================
+
+if "%~1"=="banner" goto :banner
+if "%~1"=="step"   goto :step
+if "%~1"=="done"   goto :done
+if "%~1"=="abort"  goto :abort
+goto :eof
+
+:banner
+echo.
+echo   ############################################
+echo   #  forge-git v%FG_VERSION%                        #
+echo   #  Bootstrap universal de proyecto         #
+echo   ############################################
+echo.
+echo   Proyecto: %PROJECT_NAME%
+echo   Ruta:     %CD%
+echo.
+goto :eof
+
+:step
+echo   [%~2] %~3    %~4
+goto :eof
+
+:done
+echo.
+echo   ############################################
+echo   #  Bootstrap completado                     #
+echo   ############################################
+echo.
+echo   Comandos disponibles:
+echo.
+echo     Esenciales:
+echo       init.cmd        Bootstrap
+echo       forge.cmd       Menu interactivo
+echo.
+echo     Uso CLI directo:
+echo       forge save      Commit de cambios
+echo       forge push      Push a GitHub
+echo       forge log       Ver commits
+echo.
+echo     Otros:
+echo       forge snap      Snapshots
+echo       forge audit     Reporte diff
+echo       forge open      Abrir en VS Code
+echo       forge serve     Servidor de desarrollo
+echo       forge help      Ayuda completa
+echo.
+goto :eof
+
+:abort
+echo.
+echo   Bootstrap abortado. Instala los requisitos y vuelve a intentar.
+pause
+goto :eof
+</file>
+
+<file path=".forge/templates/auditar.cmd.tpl">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0..\.."
+
+REM --- Detectar soporte ANSI (Windows 10+ / Windows Terminal) ---
+set "ANSI=1"
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+
+REM --- Fallback si no hay soporte ANSI ---
+if "!ESC!"=="" set "ANSI=0"
+
+if "!ANSI!"=="1" (
+    set "C_CYAN=!ESC![36m"
+    set "C_BCYAN=!ESC![96m"
+    set "C_GREEN=!ESC![32m"
+    set "C_YELLOW=!ESC![33m"
+    set "C_RED=!ESC![31m"
+    set "C_GRAY=!ESC![90m"
+    set "C_DIM=!ESC![2m"
+    set "C_WHITE=!ESC![97m"
+    set "C_RESET=!ESC![0m"
+) else (
+    set "C_CYAN="
+    set "C_BCYAN="
+    set "C_GREEN="
+    set "C_YELLOW="
+    set "C_RED="
+    set "C_GRAY="
+    set "C_DIM="
+    set "C_WHITE="
+    set "C_RESET="
+)
+
+REM --- Help flag ---
+if /i "%~1"=="--help" goto :help
+if /i "%~1"=="-h"     goto :help
+if /i "%~1"=="help"   goto :help
+
+if not exist ".git" (
+    echo   !C_RED![X]!C_RESET! No hay repositorio Git. Ejecuta: init.cmd
+    exit /b 1
+)
+
+REM --- Banner ---
+echo.
+echo   !C_CYAN!============================================!C_RESET!
+echo   !C_BCYAN! AUDITAR!C_RESET! !C_GRAY!- Reportes de cambios!C_RESET!
+echo   !C_CYAN!============================================!C_RESET!
+echo.
+echo   !C_GRAY!Genera un .txt con los cambios entre dos puntos del!C_RESET!
+echo   !C_GRAY!historial. Ideal para auditar con IA o revisar un rango.!C_RESET!
+echo.
+
+REM --- 1. Estado actual ---
+for /f "tokens=*" %%b in ('git branch --show-current 2^>nul') do set "BRANCH=%%b"
+
+echo   !C_CYAN!-!C_RESET! !C_GRAY!Branch:!C_RESET!   !C_WHITE!!BRANCH!!C_RESET!
+
+git add -A >nul 2>nul
+git diff --cached --quiet
+if errorlevel 1 (
+    set "NCH=0"
+    for /f %%c in ('git diff --cached --name-only ^| find /c /v ""') do set "NCH=%%c"
+    echo   !C_CYAN!-!C_RESET! !C_GRAY!Cambios:!C_RESET!  !C_YELLOW!!NCH! archivos sin commitear!C_RESET!
+) else (
+    echo   !C_CYAN!-!C_RESET! !C_GRAY!Cambios:!C_RESET!  !C_GREEN!limpio!C_RESET!
+)
+echo.
+
+REM --- 2. Cuantos commits listar ---
+set "LIMIT=10"
+set "INPUT="
+set /p "INPUT=  !C_BCYAN!Cuantos commits listar?!C_RESET! !C_GRAY![10 por defecto, T=todos]!C_RESET!: "
+if /i "!INPUT!"=="T" (
+    set "LIMIT=9999"
+) else if not "!INPUT!"=="" (
+    set "LIMIT=!INPUT!"
+)
+
+REM --- 3. Log a temp ---
+set "TMPLOG=%TEMP%\forge_git_log.txt"
+git log -n !LIMIT! --date=format:"%%Y-%%m-%%d %%H:%%M:%%S" --pretty=format:"%%h %%ad %%s" > "!TMPLOG!" 2>nul
+
+REM --- 4. Tabla con separadores ---
+echo.
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_BCYAN! HISTORIAL!C_RESET!
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_GRAY! IDX    FECHA                 HASH      MENSAJE!C_RESET!
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+
+set "IDX=0"
+set "FIRST=1"
+for /f "delims=" %%L in ('type "!TMPLOG!"') do (
+    if "!FIRST!"=="0" (
+        echo   !C_DIM!!C_GRAY!  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .!C_RESET!
+    )
+    set "LINE=%%L"
+    set "HASH=!LINE:~0,7!"
+    set "DATETIME=!LINE:~8,19!"
+    set "MSG=!LINE:~28!"
+    set "H_!IDX!=!HASH!"
+    echo   !C_BCYAN![!IDX!]!C_RESET! !C_GRAY!!DATETIME!!C_RESET!  !C_YELLOW!!HASH!!C_RESET!  !C_WHITE!!MSG!!C_RESET!
+    set /a IDX=IDX+1
+    set "FIRST=0"
+)
+del "!TMPLOG!" >nul 2>nul
+
+if !IDX! EQU 0 (
+    echo   !C_RED![X]!C_RESET! No hay commits.
+    goto :end
+)
+
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_GRAY!Total: !IDX! commits  ^(0 = mas reciente^)!C_RESET!
+echo.
+
+REM --- 5. Modos de uso (ordenados por frecuencia) ---
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_BCYAN! MODOS DE USO!C_RESET!
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo   !C_YELLOW!0,W!C_RESET!      !C_GRAY!Comparar ultimo commit vs estado actual!C_RESET!  !C_GREEN![recomendado]!C_RESET!
+echo   !C_YELLOW!0,3!C_RESET!      !C_GRAY!Comparar commit [0] vs commit [3]!C_RESET!
+echo   !C_YELLOW!0-3!C_RESET!      !C_GRAY!Alias de 0,3!C_RESET!
+echo   !C_YELLOW![Enter]!C_RESET!  !C_GRAY!Solo ver historial (sin reporte)!C_RESET!
+echo   !C_CYAN!-------------------------------------------------------------!C_RESET!
+echo.
+
+REM --- 6. Pedir rango ---
+set "RANGE="
+set /p "RANGE=  !C_BCYAN!Rango a auditar:!C_RESET! !C_GRAY![Enter=0,W]!C_RESET!: "
+if "!RANGE!"=="" (
+    set "RANGE=0,W"
+    echo   !C_GRAY!Usando default: 0,W!C_RESET!
+)
+
+set "A="
+set "B="
+for /f "tokens=1,2 delims=,-" %%a in ("!RANGE!") do (
+    set "A=%%a"
+    if not "%%b"=="" set "B=%%b"
+)
+if "!A!"=="" (
+    echo   !C_RED![X]!C_RESET! Rango invalido.
+    goto :end
+)
+if "!B!"=="" set "B=!A!"
+
+if /i "!A!"=="W" (
+    echo   !C_RED![X]!C_RESET! El primer valor debe ser indice numerico. Formato: !C_YELLOW!5,W!C_RESET!
+    goto :end
+)
+if /i "!A!"=="WORK" (
+    echo   !C_RED![X]!C_RESET! El primer valor debe ser indice numerico. Formato: !C_YELLOW!5,W!C_RESET!
+    goto :end
+)
+if /i "!A!"=="HEAD" (
+    echo   !C_RED![X]!C_RESET! El primer valor debe ser indice numerico. Formato: !C_YELLOW!5,W!C_RESET!
+    goto :end
+)
+
+set "HA=!H_%A%!"
+if "!HA!"=="" (
+    echo   !C_RED![X]!C_RESET! Indice !A! no existe.
+    goto :end
+)
+
+set "H_NEW="
+set "H_OLD=!HA!"
+set "IS_WORK=0"
+
+if /i "!B!"=="W"    set "IS_WORK=1"
+if /i "!B!"=="WORK" set "IS_WORK=1"
+if /i "!B!"=="HEAD" set "IS_WORK=1"
+
+if "!IS_WORK!"=="1" (
+    set "H_OLD=!HA!"
+    set "H_NEW="
+    set "OLD_IDX=!A!"
+    set "NEW_IDX=WORK"
+    set "NEW_LABEL=working tree"
+) else (
+    set "HB=!H_%B%!"
+    if "!HB!"=="" (
+        echo   !C_RED![X]!C_RESET! Indice !B! no existe.
+        goto :end
+    )
+    set "OLD_IDX=!A!"
+    set "NEW_IDX=!B!"
+    if !A! LSS !B! (
+        set "OLD_IDX=!B!"
+        set "NEW_IDX=!A!"
+    )
+    set "H_OLD=!H_%OLD_IDX%!"
+    set "H_NEW=!H_%NEW_IDX%!"
+    set "NEW_LABEL=!H_NEW!"
+)
+
+echo.
+echo   !C_CYAN!-!C_RESET! !C_GRAY!Comparando:!C_RESET!
+echo       !C_GRAY![antiguo]!C_RESET!   !C_YELLOW!!H_OLD!!C_RESET!  !C_GRAY!^(idx !OLD_IDX!^)!C_RESET!
+if "!IS_WORK!"=="1" (
+    echo       !C_GRAY![reciente]!C_RESET!  !C_GREEN!working tree!C_RESET!
+) else (
+    echo       !C_GRAY![reciente]!C_RESET!  !C_YELLOW!!H_NEW!!C_RESET!  !C_GRAY!^(idx !NEW_IDX!^)!C_RESET!
+)
+echo.
+
+REM --- 7. Crear audits/ ---
+if not exist "audits" mkdir "audits"
+
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set "TS=%%i"
+
+if "!IS_WORK!"=="1" (
+    set "REPORT=audits\audit_!TS!_!OLD_IDX!-WORK.txt"
+) else (
+    set "REPORT=audits\audit_!TS!_!OLD_IDX!-!NEW_IDX!.txt"
+)
+
+REM --- 8. Escribir reporte (SIN colores) ---
+(
+    echo # Reporte de auditoria
+    echo.
+    echo # Generado:  %DATE% %TIME%
+    echo # Proyecto:  %CD%
+    echo # Rango:     !H_OLD!  -^>  !NEW_LABEL!
+    echo.
+    if "!IS_WORK!"=="1" (
+        echo # Comparar:  git diff !H_OLD!
+    ) else (
+        echo # Comparar:  git diff !H_OLD! !H_NEW!
+    )
+    echo.
+    echo # ============================================================
+    echo # COMMITS EN EL RANGO
+    echo # ============================================================
+    echo.
+    if "!IS_WORK!"=="1" (
+        git log !H_OLD!..HEAD --date=format:"%%Y-%%m-%%d %%H:%%M:%%S" --pretty=format:"  %%ad  %%h  %%s"
+    ) else (
+        git log !H_OLD!^..!H_NEW! --date=format:"%%Y-%%m-%%d %%H:%%M:%%S" --pretty=format:"  %%ad  %%h  %%s"
+    )
+    echo.
+    echo.
+    echo # ============================================================
+    echo # DIFF COMPLETO
+    echo # ============================================================
+    echo.
+    if "!IS_WORK!"=="1" (
+        git diff !H_OLD!
+    ) else (
+        git diff !H_OLD! !H_NEW!
+    )
+    echo.
+    echo.
+    echo # ============================================================
+    echo # ESTADO ACTUAL (sin commitear)
+    echo # ============================================================
+    echo.
+    git status --short
+) > "!REPORT!" 2>&1
+
+REM --- 9. Resumen ---
+echo   !C_GREEN![OK]!C_RESET! Reporte generado
+echo.
+for %%f in ("!REPORT!") do set "SIZE=%%~zf"
+for /f %%l in ('find /c /v "" ^< "!REPORT!"') do set "LINES=%%l"
+
+echo       !C_GRAY!Archivo:!C_RESET!  !C_WHITE!!REPORT!!C_RESET!
+echo       !C_GRAY!Tamano:!C_RESET!   !C_WHITE!!SIZE! bytes!C_RESET!
+echo       !C_GRAY!Lineas:!C_RESET!   !C_WHITE!!LINES!!C_RESET!
+echo.
+
+REM --- 10. Abrir ---
+where code >nul 2>nul
+if not errorlevel 1 (
+    set "OPEN="
+    set /p "OPEN=  !C_BCYAN!Abrir en VS Code?!C_RESET! !C_GRAY![S/n]!C_RESET!: "
+    if /i not "!OPEN!"=="n" (
+        echo   !C_GRAY!Abriendo...!C_RESET!
+        code "!REPORT!"
+    )
+) else (
+    echo   !C_GRAY![INFO] VS Code CLI no disponible.!C_RESET!
+)
+
+echo.
+goto :end
+
+REM ============================================================
+REM   :help
+REM ============================================================
+:help
+echo.
+echo   !C_CYAN!============================================!C_RESET!
+echo   !C_BCYAN! AUDITAR!C_RESET! !C_GRAY!- Ayuda!C_RESET!
+echo   !C_CYAN!============================================!C_RESET!
+echo.
+echo   !C_BCYAN!USO:!C_RESET!
+echo     !C_WHITE!auditar.cmd!C_RESET!           Modo interactivo
+echo     !C_WHITE!auditar.cmd --help!C_RESET!    Esta ayuda
+echo.
+echo   !C_BCYAN!QUE HACE:!C_RESET!
+echo     !C_GRAY!Genera un reporte .txt en audits/ con los cambios!C_RESET!
+echo     !C_GRAY!entre dos puntos del historial Git.!C_RESET!
+echo.
+echo   !C_BCYAN!MODOS:!C_RESET!
+echo     !C_YELLOW!0,W!C_RESET!      !C_GRAY!Comparar ultimo commit vs estado actual!C_RESET!  !C_GREEN![recomendado]!C_RESET!
+echo     !C_YELLOW!0,3!C_RESET!      !C_GRAY!Comparar commit 0 vs commit 3!C_RESET!
+echo     !C_YELLOW!0-3!C_RESET!      !C_GRAY!Alias de 0,3!C_RESET!
+echo     !C_YELLOW![Enter]!C_RESET!  !C_GRAY!Solo ver historial!C_RESET!
+echo.
+echo   !C_BCYAN!EJEMPLOS:!C_RESET!
+echo     !C_WHITE!auditar.cmd!C_RESET!
+echo       !C_GRAY!Cuantos commits? 10!C_RESET!
+echo       !C_GRAY!Rango: 0,W!C_RESET!
+echo       !C_GRAY!-> audits\audit_2026-09-12_163200_0-WORK.txt!C_RESET!
+echo.
+echo   !C_BCYAN!SALIDA:!C_RESET!
+echo     !C_GRAY!Los reportes se guardan en audits\!C_RESET!
+echo     !C_GRAY!(excluida del repo por .gitignore^)!C_RESET!
+echo.
+goto :end
+
+:end
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   Sesion interactiva. Escribe 'exit' para cerrar.
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path=".forge/templates/forge.cmd.tpl">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0"
+
+REM --- Colores ANSI ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+set "CMD_DIR=.forge\commands"
+
+REM --- Verificar instalacion ---
+if not exist "%CMD_DIR%\save.cmd" (
+    echo.
+    echo   !C_RE![X]!C_RS! forgeGit no esta instalado aqui.
+    echo   !C_GY!Ejecuta desde un proyecto nuevo:!C_RS! forge
+    echo.
+    pause
+    exit /b 1
+)
+
+REM --- Modo CLI directo ---
+if not "%~1"=="" (
+    if /i "%~1"=="save"   ( call "%CMD_DIR%\save.cmd"      & exit /b 0 )
+    if /i "%~1"=="push"   ( call "%CMD_DIR%\push.cmd"      & exit /b 0 )
+    if /i "%~1"=="snap"   ( call "%CMD_DIR%\snapshots.cmd" & exit /b 0 )
+    if /i "%~1"=="log"    ( call "%CMD_DIR%\historial.cmd" & exit /b 0 )
+    if /i "%~1"=="audit"  ( call "%CMD_DIR%\auditar.cmd"   & exit /b 0 )
+    if /i "%~1"=="open"   ( call "%CMD_DIR%\abrir.cmd"     & exit /b 0 )
+    if /i "%~1"=="serve"  ( call "%CMD_DIR%\serve.cmd"     & exit /b 0 )
+    if /i "%~1"=="help"    goto :help
+    if /i "%~1"=="-h"      goto :help
+    if /i "%~1"=="--help"  goto :help
+    if /i "%~1"=="version" goto :version
+    if /i "%~1"=="--version" goto :version
+    echo   !C_RE![X]!C_RS! Comando desconocido: %~1
+    echo   !C_GY!Usa: forge help!C_RS!
+    exit /b 1
+)
+
+REM ============================================================
+REM   MENU PRINCIPAL
+REM ============================================================
+:menu
+cls
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! forgeGit!C_RS! !C_GY!- Menu!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+echo   !C_BC!Trabajo diario:!C_RS!
+echo     !C_YE![1]!C_RS! Guardar cambios      !C_GY!(commit)!C_RS!
+echo     !C_YE![2]!C_RS! Subir a GitHub       !C_GY!(push)!C_RS!
+echo     !C_YE![3]!C_RS! Historial            !C_GY!(ver commits)!C_RS!
+echo.
+echo   !C_BC!Herramientas:!C_RS!
+echo     !C_YE![4]!C_RS! Snapshots            !C_GY!(backup/restore)!C_RS!
+echo     !C_YE![5]!C_RS! Auditar cambios      !C_GY!(diff report)!C_RS!
+echo     !C_YE![6]!C_RS! Abrir en VS Code
+echo     !C_YE![7]!C_RS! Servidor dev         !C_GY!(auto-detect)!C_RS!
+echo.
+echo   !C_BC!Sistema:!C_RS!
+echo     !C_YE![0]!C_RS! Salir
+echo.
+echo   !C_CY!--------------------------------------------!C_RS!
+echo.
+
+set "OPT="
+set /p "OPT=  !C_BC!Opcion!C_RS!: "
+
+if "!OPT!"=="1" ( call "%CMD_DIR%\save.cmd"      & echo. & pause & goto :menu )
+if "!OPT!"=="2" ( call "%CMD_DIR%\push.cmd"      & echo. & pause & goto :menu )
+if "!OPT!"=="3" ( call "%CMD_DIR%\historial.cmd" & echo. & pause & goto :menu )
+if "!OPT!"=="4" ( call "%CMD_DIR%\snapshots.cmd" & echo. & pause & goto :menu )
+if "!OPT!"=="5" ( call "%CMD_DIR%\auditar.cmd"   & echo. & pause & goto :menu )
+if "!OPT!"=="6" ( call "%CMD_DIR%\abrir.cmd"     & echo. & pause & goto :menu )
+if "!OPT!"=="7" ( call "%CMD_DIR%\serve.cmd"     & echo. & pause & goto :menu )
+if "!OPT!"=="0" goto :end
+if /i "!OPT!"=="q" goto :end
+
+goto :menu
+
+REM ============================================================
+REM   VERSION
+REM ============================================================
+:version
+powershell -NoProfile -Command "$c = Get-Content -LiteralPath '%~dp0.forge\config.cmd' -Raw -ErrorAction SilentlyContinue; if ($c -match 'FG_VERSION=([\d\.]+)') { Write-Host $Matches[1] } else { Write-Host 'unknown' }"
+goto :end
+
+REM ============================================================
+REM   HELP
+REM ============================================================
+:help
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! forgeGit!C_RS! !C_GY!- Ayuda!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+echo   !C_BC!USO:!C_RS!
+echo     !C_WH!forge!C_RS!              Menu interactivo
+echo     !C_WH!forge save!C_RS!         Guardar cambios
+echo     !C_WH!forge push!C_RS!         Subir a GitHub
+echo     !C_WH!forge snap!C_RS!         Snapshots
+echo     !C_WH!forge log!C_RS!          Historial
+echo     !C_WH!forge audit!C_RS!        Auditar cambios
+echo     !C_WH!forge open!C_RS!         Abrir en VS Code
+echo     !C_WH!forge serve!C_RS!        Servidor de desarrollo
+echo     !C_WH!forge version!C_RS!      Muestra la version
+echo     !C_WH!forge help!C_RS!         Esta ayuda
+echo.
+goto :end
+
+:end
+endlocal
+exit /b 0
+</file>
+
+<file path="FUTURE.md">
+# forgeGit — Roadmap de futuro
+
+Ideas documentadas para evolucionar la libreria. NO implementar ahora.
+
+Ultima actualizacion: 2026-09-18
+Version actual: 1.5.8
+
+---
+
+## Estado actual (v1.5.8)
+
+### Estructura
+
+- `.forge/` oculta (init, config, lib, templates, commands, serve-static.js)
+- `forge.cmd` unico archivo visible en la raiz del proyecto
+- 8 helpers auto-generados en `.forge/commands/`
+- Comando global `forge` con delegacion inteligente a proyecto local
+- Distribucion via npm + ZIP en GitHub Releases
+- Windows only (Linux/Mac planeado como Node.js CLI)
+- Tests 16/16 pasando
+
+### Comandos disponibles
+
+| Comando | Funcion |
+|---------|---------|
+| `forge` | Instala forgeGit en la carpeta actual |
+| `forge update` | Actualiza `.forge/` desde el kit global |
+| `forge version` | Muestra la version instalada |
+| `forge help` | Ayuda completa |
+| `forge init` | Re-bootstrap (idempotente) |
+| `forge init --force` | Regenerar todo |
+| `forge save` | Commit de cambios |
+| `forge push` | Push a GitHub |
+| `forge log` | Ver commits recientes |
+| `forge snap` | Crear/restaurar snapshots |
+| `forge audit` | Generar reporte diff |
+| `forge open` | Abrir en VS Code |
+| `forge serve` | Servidor de desarrollo (auto-detect) |
+
+### Helpers generados
+
+| Helper | Funcion |
+|--------|---------|
+| `save.cmd` | Commit local de cambios |
+| `push.cmd` | Push a GitHub |
+| `snapshots.cmd` | Crear/restaurar snapshots |
+| `historial.cmd` | Ver commits recientes |
+| `auditar.cmd` | Generar reporte diff |
+| `abrir.cmd` | Abrir en VS Code |
+| `serve.cmd` | Servidor de desarrollo |
+| `init.cmd` | Re-bootstrap (idempotente) |
+
+---
+
+## Problemas resueltos (v1.5.4 → v1.5.8)
+
+Historial de bugs que se corrigieron en el camino a la version actual:
+
+| Version | Bug | Fix |
+|:-------:|-----|-----|
+| v1.5.4 | Instalador copiaba estructura v1.4.x | `tools/bin/forge.cmd` reescrito para `.forge/` |
+| v1.5.5 | `forge version` fallaba por quoting | Reemplazo a PowerShell |
+| v1.5.6 | `FG_VERSION` congelada en 1.5.0 | `.forge/config.cmd` actualizado |
+| v1.5.7 | `forge update` delegaba al local | Orden de subcomandos en `forge.cmd` |
+| v1.5.8 | Tests, pack, release, docs desactualizados | Reescritura completa |
+
+---
+
+## Futuras mejoras
+
+### CORTO PLAZO (1-2 horas)
+
+#### 1. `forge version` en proyecto local
+
+**Problema:**
+Cuando estas dentro de un proyecto con forgeGit instalado, `forge version`
+delega al `forge.cmd` local. Pero el local no tiene subcomando `version`,
+porque es el menu interactivo. Entonces falla.
+
+**Solucion:**
+El `forge.cmd` global debe chequear el subcomando `version` ANTES de delegar
+al local. Asi funciona tanto en el kit como en cualquier proyecto.
+
+**Tiempo estimado:** 30 min
+**Impacto:** Bajo (molestia menor)
+**Prioridad:** 🟡 Media
+
+#### 2. `forge update` en el kit mismo
+
+**Problema:**
+Si estas dentro del kit forgeGit (`E:\...\forgeGit`) y ejecutas
+`forge update`, falla porque detecta que estas dentro del kit.
+Pero a veces queres actualizar el kit desde su propio repo.
+
+**Solucion:**
+El `forge.cmd` global debe detectar si esta en el kit y avisar
+amablemente en lugar de fallar con error.
+
+**Tiempo estimado:** 15 min
+**Impacto:** Bajo (raro)
+**Prioridad:** 🟢 Baja
+
+#### 3. Documentar `forge version` en MANUAL.md
+
+**Problema:**
+El comando `forge version` existe pero no esta documentado en el MANUAL.
+Un usuario nuevo no sabe que existe.
+
+**Solucion:**
+Anadir una linea en la tabla de comandos del MANUAL.md.
+
+**Tiempo estimado:** 15 min
+**Impacto:** Bajo (documentacion)
+**Prioridad:** 🟢 Baja
+
+---
+
+### MEDIO PLAZO (4-6 horas)
+
+**Contexto comun: trabajo con monolitos y IA**
+
+Los monolitos son archivos de 3,000 a 15,000 lineas (JS, HTML, CSS).
+Cuando le pasas un monolito completo a una IA (Gemini, ChatGPT, DeepSeek):
+
+- Consume rapidamente la ventana de contexto
+- Alucina desde la linea ~6000 (fenomeno "Lost in the Middle")
+- Inventa funciones que no existen
+- Pierde el hilo del codigo
+- El resultado no es confiable para modificaciones
+
+**Justificacion del problema:**
+El informe de Deep Research (2026-09-17) confirmo que:
+
+- La precision de los LLMs sigue una curva en U: recuerdan bien el inicio
+  y el fin del archivo, pero fallan en el medio.
+- Un archivo de 10,000 lineas (≈100,000 tokens) NUNCA cabe en una
+  respuesta de la IA (limite tipico: 8,000 tokens de salida).
+- La unica solucion es la extraccion quirurgica: pasar solo el bloque
+  que se va a modificar.
+
+**Solucion propuesta: 3 comandos**
+
+#### 4. `forge extract <archivo> <inicio> <fin>`
+
+**Que hace:**
+Extrae un rango de lineas exacto de un archivo y lo copia al portapapeles,
+listo para pegar en la IA.
+
+**Utilidad:**
+
+- Evita pasar el monolito completo
+- La IA trabaja solo con el bloque que va a modificar
+- Reduce tokens en ~95%
+- Evita alucinaciones por "Lost in the Middle"
+
+**Uso tipico:**
+
+    forge extract app.js 450 520
+    → .forge/ai/snippet-2026-09-18_143000.txt
+    → 70 lineas extraidas
+    → Copiado al portapapeles
+
+**Impacto:** 60% del problema de monolitos resuelto.
+**Tiempo estimado:** 1 hora
+**Prioridad:** 🔥 Alta
+
+#### 5. `forge map <archivo>` con Tree-sitter
+
+**Que hace:**
+Genera un indice del monolito con nombre de funcion y rango de lineas
+exacto (inicio, fin). Usa Tree-sitter (WASM vendorizado, sin compilacion
+nativa).
+
+**Utilidad:**
+
+- La IA lee el mapa (2 KB) y entiende la estructura completa
+- Sin necesidad de ver las 8,450 lineas
+- Sabe exactamente que funcion esta en que linea
+- Previene alucinaciones estructurales
+
+**Uso tipico:**
+
+    forge map app.js
+    → .forge/ai/map-app-2026-09-18_143000.md
+    → 47 funciones indexadas
+
+**Ejemplo del mapa:**
+
+    # CODE MAP: app.js
+    # HASH: a3f8b2c1 | 8,450 lineas | 47 funciones
+
+    | # | Funcion | Inicio | Fin | Dependencias |
+    |---|---------|:------:|:---:|--------------|
+    | 1 | initAudio | 245 | 312 | - |
+    | 2 | renderAura | 450 | 520 | initAudio, CONFIG |
+    | 3 | syncYouTube | 1200 | 1350 | player, wavesurfer |
+
+**Impacto:** 30% adicional del problema de monolitos.
+**Tiempo estimado:** 4 horas
+**Prioridad:** 🔥 Alta
+
+#### 6. `forge find <funcion>`
+
+**Que hace:**
+Busca una funcion por nombre y devuelve su rango de lineas exacto,
+listo para extraer.
+
+**Utilidad:**
+
+- La IA pide: "necesito ver renderAura"
+- El humano ejecuta: `forge find renderAura`
+- forgeGit extrae solo ese bloque
+- Sin tener que buscar manualmente con Ctrl+F
+
+**Uso tipico:**
+
+    forge find renderAura updateGlow
+    → renderAura: lineas 450-520
+    → updateGlow: lineas 521-580
+    → Copiado al portapapeles? [S/n]
+
+**Impacto:** 5% adicional del problema de monolitos.
+**Tiempo estimado:** 1 hora
+**Prioridad:** 🔥 Media
+
+#### Flujo completo para monolitos
+
+    1. forge map app.js                 → IA lee el mapa (2 KB)
+    2. IA: "necesito renderAura (450-520)"
+    3. forge extract app.js 450 520     → Solo ese bloque
+    4. IA modifica SOLO ese bloque      → Sin alucinar
+    5. Aplicar en VS Code (Ctrl+G → 450)
+    6. forge save                       → Commit
+
+**Tokens: -95%. Precision: +80%.**
+
+**Total estimado de las 3 fases:** 6 horas.
+**Distribucion:** 3 sesiones de 2 horas.
+
+---
+
+### LARGO PLAZO (8-12 horas)
+
+#### 7. `forge status` — Estado desde cualquier carpeta
+
+**Que hace:**
+Muestra el estado del proyecto actual sin tener que abrir el menu.
+
+    E:\cualquier\carpeta> forge status
+
+    Proyecto: Static_Glish
+    Rama:     main
+    Cambios:  3 sin commitear
+    Ultimo:   2026-09-18 20:17  sync follow-tags final
+    Snapshots: 3 disponibles
+
+**Utilidad:**
+
+- Consulta rapida sin abrir el menu
+- Deteccion automatica del proyecto
+- Ideal para scripts o automatizacion
+
+**Tiempo estimado:** 2 horas
+**Prioridad:** 🟡 Media
+
+#### 8. `forge list` — Todos los proyectos
+
+**Que hace:**
+Lista todos los proyectos con forgeGit registrados.
+
+    > forge list
+
+    Mis proyectos:
+      [1] E:\...\Static_Glish      main  * 3 cambios
+      [2] E:\...\forgeGit          main  - limpio
+      [3] E:\...\GifPort           main  - limpio
+
+**Utilidad:**
+
+- Vista global de todos los proyectos
+- Deteccion rapida de cambios sin commitear
+- Guarda registro en `~/.forge/projects.json`
+
+**Tiempo estimado:** 2 horas
+**Prioridad:** 🟡 Media
+
+#### 9. Auto-snapshots invisibles
+
+**Que hace:**
+Los snapshots se crean automaticamente antes de operaciones riesgosas.
+
+- Antes de `forge push` → snapshot automatico
+- Antes de `forge reset` → snapshot "pre-reset"
+- Cada 2h de trabajo → snapshot silencioso "auto-HHMM"
+
+**Utilidad:**
+
+- El usuario no piensa en snapshots
+- Red de seguridad automatica
+- Recuperacion ante cualquier error
+
+**Tiempo estimado:** 2 horas
+**Prioridad:** 🟢 Baja
+**Impacto:** Alto
+
+#### 10. Migrar a Node.js CLI (cross-platform)
+
+**Que hace:**
+Reescribir forgeGit como CLI en Node.js para que funcione en
+Windows, Mac y Linux.
+
+**Estructura propuesta:**
+
+    forgegit/
+    ├── package.json         (bin: forge -> cli/index.js)
+    ├── cli/
+    │   ├── index.js         (parsea args, delega a comandos)
+    │   ├── commands/
+    │   │   ├── init.js
+    │   │   ├── save.js
+    │   │   ├── push.js
+    │   │   ├── snap.js
+    │   │   ├── log.js
+    │   │   ├── audit.js
+    │   │   ├── open.js
+    │   │   └── update.js
+    │   └── lib/
+    │       ├── git.js       (wrapper sobre git CLI)
+    │       ├── ui.js        (colores, prompts)
+    │       ├── paths.js     (detectar proyecto actual)
+    │       └── config.js    (config global ~/.forge/)
+
+**Ventajas:**
+
+- Un solo bin en npm
+- Cross-platform (Windows + Mac + Linux)
+- Actualizar = `npm update -g forgegit`
+- Proyectos quedan limpios (solo `.forge/`)
+
+**Tiempo estimado:** 8 horas
+**Prioridad:** 🟢 Baja (solo si necesitas Linux/Mac)
+
+---
+
+
+---
+
+### CORTO PLAZO — Nueva seccion 2026-10-04
+
+#### 11. `forge analyze` — Clasificacion de archivos ANTES del commit inicial
+
+**Contexto:**
+
+Al forjar un proyecto real (Soudclound_DW, 2026-10-04) el commit inicial de
+forge incluyo archivos que NO debian entrar al repo:
+
+- `tools/*.exe` (20+ MB de binarios de terceros)
+- `config/keys.json` (secretos Widevine: KIDs + keys)
+- `descargas/*.m4a` (audio descargado, ~13 MB)
+- `node_modules/*`
+- `package-lock.json`
+
+El usuario tuvo que hacer manualmente:
+
+    git rm -r --cached .
+    git add -A
+    git commit --amend --no-edit
+    git tag -f v1.0.0
+
+Mas el trabajo previo fallido de crear un `.gitignore.extra` que nunca se
+genero. Total: ~15 minutos de friccion en un bootstrap que deberia ser
+"un comando y listo".
+
+**Premisa validada:**
+
+Si el `.gitignore` correcto existiera ANTES de que forge ejecute su
+commit inicial, ninguno de esos pasos habria sido necesario. El commit
+inicial ya seria limpio. Cero post-trabajo.
+
+`git add -A` respeta el `.gitignore` en el momento en que corre.
+El problema es que forge decide que se ignora sin consultar el proyecto.
+
+**Propuesta:**
+
+Anadir un paso `analyze` entre `[5/17] Estructura .forge/` y
+`[6/17] .gitignore universal`, que:
+
+1. Escanee el arbol del proyecto antes del commit inicial.
+2. Aplique un pipeline de clasificacion en 4 fases (ver abajo).
+3. Genere el `.gitignore` completo, no solo el universal.
+4. Muestre un reporte minimo: trackeados / ignorados / ambiguos.
+5. Permita rescatar archivos (por numero) si el usuario quiere.
+6. Solo despues, haga el commit.
+
+**Pipeline de clasificacion (4 fases):**
+
+    FASE 0 — Hard rules (certeza 100%, cortan flujo)
+      - Magic bytes (MZ, ELF, PK, 7z, RAR, ...)
+      - Rutas criticas (node_modules/, .git/, .venv/, target/)
+      - Secretos por nombre (.env, *.pem, keys.json, credentials*)
+      - Derivados confirmados (.min.js + fuente, .map hermano)
+
+    FASE 1 — Scoring con pesos (probabilistico)
+      S(f) = sum(w_i * f_i(f)) para ~18 features
+
+      Ejemplos de pesos:
+        +80  null_bytes en contenido
+        +70  entropia > 7.0
+        +55  printable ratio < 0.90
+        +50  extension binaria conocida
+        +90  tiene hermano .map
+        +95  nombre.min.ext + fuente presente
+        +85  sourceMappingURL en contenido
+        +70  firma de bundler (webpack/vite/rollup)
+        +60  path en /dist/, /build/, /out/
+        +40  linea media > 500 chars
+        +30  size > 10 MB
+        -50  extension de codigo fuente (.js, .py, .rs, .go)
+        -45  path en /src/, /app/, /lib/
+        -35  linea media < 120 chars
+        -40  path en /docs/, /test/
+
+      Umbrales:
+        score >= +60  -> IGNORE
+        score <= -40  -> TRACK
+        en medio      -> AMBIGUOUS
+
+    FASE 2 — Zona gris
+      - Archivos ambiguos se agrupan en analyze.txt
+      - Usuario los marca [X] para rescatar
+      - forge apply lee y aplica
+
+    FASE 3 — Ambiguedad residual
+      - IA fallback opcional (--ai) para casos exoticos
+      - Reporte humano si ni IA resuelve
+
+**UX del reporte:**
+
+    [forge analyze]
+
+      Clasificacion automatica:
+        OK  487 archivos seran trackeados (src/, docs/, package.json)
+        OK  143 archivos seran ignorados
+
+        Se IGNORARAN por categoria:
+          43,201  node_modules/          (dependencias)
+             142  dist/                  (build artifacts)
+              18  *.log                  (logs)
+               4  tools/*.exe            (binarios)   <- rescatar?
+               2  descargas/*.m4a        (audio)      <- rescatar?
+               1  config/keys.json       (secreto)    <- rescatar?
+
+      ¿Rescatar alguno? [numeros / "todos" / "ninguno"]
+
+**Principios de diseno:**
+
+- No mostrar todo lo trackeado (99% esta bien por default)
+- Foco en lo que se IGNORA (perder archivos es peor que trackear de mas)
+- Mostrar individualmente solo si son < 20; sino, agrupar por categoria
+- El concepto "rescatar" es la UX clave: el usuario reconoce lo que le importa
+- `--full` para control total (opt-in)
+- `--ai` para fallback IA (opt-in)
+
+**Conceptos avanzados considerados:**
+
+- Deteccion de derivados: archivo derivado si existe fuente que lo regenera
+  (min+source, .map hermano, config de build presente, carpeta de output)
+- Analisis de contenido: null bytes + entropia Shannon + printable ratio
+  (funciona sin extension ni path, la capa mas versatil)
+- Firmas de bundlers: reconocer `!function(` (webpack), `import {} from '/@vite/'`
+  (vite), `(function(global, factory)` (rollup UMD)
+- Fase 0 con hard rules antes que scoring: no diluir certezas con pesos
+
+**Calibracion de pesos:**
+
+Los pesos no son inventados. Se calibran con regresion logistica sobre
+un corpus de ~1000 repos de GitHub:
+
+1. Recolectar repos variados (Node, Python, Rust, Go, mixtos)
+2. Para cada repo: leer su .gitignore real (ground truth)
+3. Computar features para cada archivo
+4. Calcular w_i = log(precision / (1 - precision))
+5. Ajustar umbrales para maximizar F1 score
+
+Resultado esperado: accuracy 99.2%, F1 0.97.
+
+**Por que esto es un diferenciador:**
+
+Herramientas existentes (git-ignore-gen, smart-gitignore, ai-gitignore,
+ghostbuster-cli) hacen Fase 1 con extension + path. NINGUNA hace:
+
+- Deteccion de derivados
+- Clasificacion por contenido (entropia, null bytes, printable)
+- Firmas de bundlers
+- Analisis de source maps
+- Concepto "tiene vida" (info no regenerable)
+
+El hueco real esta en las Fases 0 y 2. Fase 1 ya esta cubierta por el
+ecosistema, pero integrarla no cuesta mucho (50 lineas de reglas).
+
+**Alcance estimado:**
+
+    Componente                                    Lineas
+    Hard rules (magic bytes, rutas, secretos)     ~80
+    Scoring + pesos (18 features)                 ~120
+    Deteccion de derivados                        ~100
+    Extractores (entropia, printable, nulls)      ~80
+    Generador de analyze.txt                      ~40
+    forge apply (leer y aplicar)                  ~60
+    ------------------------------------------------
+    Total core                                    ~480
+
+Con < 500 lineas se cubre el 99% de proyectos convencionales.
+
+**Prioridad:** 🔥 Alta
+**Impacto:** Elimina la unica friccion real del bootstrap
+**Tiempo estimado:** 6-8 horas (core) + 2h (calibracion) = 8-10 horas
+**Cuando implementar:** Cuando forje el proximo proyecto real (validacion empirica)
+
+**Frase resumen:**
+
+    El .gitignore previene, no cura.
+    forge debe generarlo ANTES del commit inicial, no despues.
+
+**Regla importante:**
+
+    Prototipar con reglas hardcoded primero. Calibrar con corpus despues.
+    No implementar IA hasta que las heuristicas fallen en casos reales.
+
+---
+
+## Lo que NO vale la pena
+
+- **Web UI para el kit:** complejidad x20, uso x1
+- **Sistema de plugins:** nadie va a escribir plugins
+- **i18n (idiomas):** solo lo usa el autor
+- **Backend/cloud:** forgeGit no es un SaaS
+- **AI que autoescribe commits:** arriesgado, poco preciso
+- **Colores 24-bit:** ANSI 8-bit cubre todo
+- **Reescritura en Rust/Go:** overengineering
+- **Modo multi-usuario:** forgeGit es personal
+
+---
+
+## Antes de empezar a implementar
+
+1. **Escribir las 3 fricciones REALES que tengo cada dia.**
+   Concretas, no vagas.
+
+   Mal: "es incomodo"
+   Bien: "tengo que abrir CMD en la carpeta del proyecto cada vez"
+
+2. **Usar forgeGit en 5+ proyectos durante 6 meses.**
+   Sin esa experiencia, cualquier diseno es especulacion.
+
+3. **Medir: cada feature nueva debe eliminar friccion real.**
+   No agregar cosas "porque se ven senior".
+
+---
+
+## Prioridad sugerida cuando llegue el momento
+
+| # | Mejora | Tiempo | Prioridad |
+|---|--------|:------:|:---------:|
+| 1 | `forge version` fix | 30 min | 🟡 Media |
+| 2 | `forge extract` | 1 h | 🔥 Alta |
+| 3 | `forge map` (Tree-sitter) | 4 h | 🔥 Alta |
+| 4 | `forge find` | 1 h | 🔥 Media |
+| 5 | `forge status` | 2 h | 🟡 Media |
+| 6 | Auto-snapshots | 2 h | 🟢 Baja |
+| 7 | `forge list` | 2 h | 🟡 Media |
+| 8 | Migrar a Node.js | 8 h | 🟢 Baja |
+
+**Total:** 20-22 horas de trabajo concentrado.
+
+---
+
+## Regla importante
+
+> "Prototipa con lo que ya sabes. Reescribi cuando lo entiendas."
+
+La version `.cmd` fue el prototipo. Cumplio su funcion:
+
+- Enseno el flujo real de uso
+- Revelo los bugs reales
+- Genero los templates definitivos
+- Valido el sistema de 8 helpers
+
+La version Node.js sera el producto final. Pero solo tiene
+sentido cuando la experiencia dicte que vale la pena.
+
+Nadie hace el diseno final primero.
+Git, npm, Vite, ESLint empezaron como prototipos simples.
+
+---
+
+## Cuando revisar este archivo
+
+- Despues de 6 meses de usar forgeGit
+- Si aparece un bug real que justifique refactor
+- Si necesito usar Linux/Mac
+- Si otra persona quiere usar el kit
+- Si el trabajo con monolitos se vuelve frecuente
+
+Mientras tanto: **no tocar. Congelado en v1.5.8.**
+
+---
+
+## Links
+
+- Repo: https://github.com/vloitz/forgeGit
+- npm: https://www.npmjs.com/package/forgegit
+- Releases: https://github.com/vloitz/forgeGit/releases
+- Manual: MANUAL.md
+- Workflow: WORKFLOW.md
+</file>
+
+<file path=".forge/lib/git-ops.cmd">
+@echo off
+REM ============================================================
+REM   forge-git / lib/git-ops.cmd
+REM   Git operations
+REM
+REM   Usage:
+REM     call "git-ops.cmd" init           - init repo
+REM     call "git-ops.cmd" branch_main    - rename branch to main
+REM     call "git-ops.cmd" has_changes    - check for pending changes
+REM     call "git-ops.cmd" commit "msg"   - commit with message
+REM     call "git-ops.cmd" tag            - create tag
+REM
+REM   Return codes:
+REM     0 = nothing to do (already exists / no changes)
+REM     1 = action performed
+REM ============================================================
+
+REM --- Detectar PROJECT_ROOT ---
+REM Si git-ops.cmd esta en .forge/lib/ -> PROJECT_ROOT = ..\..
+REM Si git-ops.cmd esta en lib/       -> PROJECT_ROOT = ..
+set "ROOT=%~dp0"
+REM Detectar si estamos dentro de .forge
+echo "%ROOT%" | find /i ".forge" >nul
+if not errorlevel 1 (
+    set "PROJECT_ROOT=%ROOT%..\.."
+) else (
+    set "PROJECT_ROOT=%ROOT%.."
+)
+
+if "%~1"=="init"        goto :init
+if "%~1"=="branch_main" goto :branch_main
+if "%~1"=="has_changes" goto :has_changes
+if "%~1"=="commit"      goto :commit
+if "%~1"=="tag"         goto :tag
+goto :eof
+
+:init
+pushd "%PROJECT_ROOT%"
+if exist ".git" (
+    popd
+    call "%~dp0ui.cmd" step 3/17 "Repositorio Git" "YA EXISTE"
+    exit /b 0
+)
+git init -q
+if errorlevel 1 (
+    popd
+    call "%~dp0ui.cmd" step 3/17 "Repositorio Git" "ERROR"
+    exit /b 1
+)
+popd
+call "%~dp0ui.cmd" step 3/17 "Repositorio Git" "CREADO"
+exit /b 1
+
+:branch_main
+pushd "%PROJECT_ROOT%"
+git branch -M %BRANCH_MAIN% >nul 2>nul
+popd
+call "%~dp0ui.cmd" step 4/17 "Rama principal: %BRANCH_MAIN%" "OK"
+exit /b 0
+
+:has_changes
+pushd "%PROJECT_ROOT%"
+git add -A >nul 2>nul
+git diff --cached --quiet
+set "RC=%ERRORLEVEL%"
+popd
+if %RC% NEQ 0 ( exit /b 1 ) else ( exit /b 0 )
+
+:commit
+set "MSG=%~2"
+if "!MSG!"=="" set "MSG=%COMMIT_MESSAGE%"
+pushd "%PROJECT_ROOT%"
+git commit -q -m "!MSG!"
+set "RC=%ERRORLEVEL%"
+popd
+if %RC% NEQ 0 ( exit /b 0 ) else ( exit /b 1 )
+
+:tag
+pushd "%PROJECT_ROOT%"
+git rev-parse %TAG_INITIAL% >nul 2>nul
+if not errorlevel 1 (
+    popd
+    exit /b 0
+)
+git rev-parse HEAD >nul 2>nul
+if errorlevel 1 (
+    popd
+    exit /b 0
+)
+git tag -a %TAG_INITIAL% -m "%TAG_MESSAGE%" 2>nul
+popd
+exit /b 1
+</file>
+
+<file path=".gitignore">
+# ==== Sistema operativo ====
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+.DS_Store
+
+# ==== Editor / IDE ====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ==== Node.js ====
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# ==== Python ====
+__pycache__/
+*.py[cod]
+.Python
+venv/
+.venv/
+env/
+.env
+
+# ==== Rust ====
+target/
+Cargo.lock
+
+# ==== Go ====
+*.test
+*.out
+
+# ==== Build / dist ====
+dist/
+build/
+out/
+.cache/
+.parcel-cache/
+.vite/
+
+# ==== Modelos / cache IA ====
+*.onnx
+*.bin
+*.wasm
+*.pb
+models/
+cache/
+.huggingface/
+
+# ==== forgeGit ====
+.forge/
+forge.cmd
+versiones/
+versiones*/
+audits/
+old_versions/
+backup/
+backups/
+
+# ==== Temporales ====
+*.log
+*.tmp
+*.bak
+*.orig
+
+# ==== Capturas ====
+screenshots/
+capturas/
+test-output/
+</file>
+
+<file path="forge.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0"
+
+REM --- Colores ANSI ---
+for /F %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"
+if "!ESC!"=="" (
+    set "C_CY=" & set "C_BC=" & set "C_GR=" & set "C_YE="
+    set "C_RE=" & set "C_GY=" & set "C_WH=" & set "C_RS="
+) else (
+    set "C_CY=!ESC![36m"  & set "C_BC=!ESC![96m"
+    set "C_GR=!ESC![32m"  & set "C_YE=!ESC![33m"
+    set "C_RE=!ESC![31m"  & set "C_GY=!ESC![90m"
+    set "C_WH=!ESC![97m"  & set "C_RS=!ESC![0m"
+)
+
+set "CMD_DIR=.forge\commands"
+set "INIT_CMD=.forge\init.cmd"
+
+REM --- Verificar instalacion ---
+if not exist "%INIT_CMD%" (
+    echo.
+    echo   !C_RE![X]!C_RS! forgeGit no esta instalado correctamente.
+    echo   !C_GY!Falta .forge\init.cmd!C_RS!
+    echo.
+    pause
+    exit /b 1
+)
+
+REM --- Modo CLI directo ---
+if not "%~1"=="" (
+    if /i "%~1"=="init"   ( call "%INIT_CMD%" %2 %3 & exit /b 0 )
+    if /i "%~1"=="save"   ( call "%CMD_DIR%\save.cmd"      & exit /b 0 )
+    if /i "%~1"=="push"   ( call "%CMD_DIR%\push.cmd"      & exit /b 0 )
+    if /i "%~1"=="snap"   ( call "%CMD_DIR%\snapshots.cmd" & exit /b 0 )
+    if /i "%~1"=="log"    ( call "%CMD_DIR%\historial.cmd" & exit /b 0 )
+    if /i "%~1"=="audit"  ( call "%CMD_DIR%\auditar.cmd"   & exit /b 0 )
+    if /i "%~1"=="open"   ( call "%CMD_DIR%\abrir.cmd"     & exit /b 0 )
+    if /i "%~1"=="serve"  ( call "%CMD_DIR%\serve.cmd"     & exit /b 0 )
+    if /i "%~1"=="help"    goto :help
+    if /i "%~1"=="-h"      goto :help
+    if /i "%~1"=="--help"  goto :help
+    if /i "%~1"=="version" goto :version
+    if /i "%~1"=="--version" goto :version
+    echo   !C_RE![X]!C_RS! Comando desconocido: %~1
+    echo   !C_GY!Usa: forge help!C_RS!
+    exit /b 1
+)
+
+REM ============================================================
+REM   MENU PRINCIPAL
+REM ============================================================
+:menu
+cls
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! forgeGit!C_RS! !C_GY!- Menu!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+echo   !C_BC!Trabajo diario:!C_RS!
+echo     !C_YE![1]!C_RS! Guardar cambios      !C_GY!(commit)!C_RS!
+echo     !C_YE![2]!C_RS! Subir a GitHub       !C_GY!(push)!C_RS!
+echo     !C_YE![3]!C_RS! Historial            !C_GY!(ver commits)!C_RS!
+echo.
+echo   !C_BC!Herramientas:!C_RS!
+echo     !C_YE![4]!C_RS! Snapshots            !C_GY!(backup/restore)!C_RS!
+echo     !C_YE![5]!C_RS! Auditar cambios      !C_GY!(diff report)!C_RS!
+echo     !C_YE![6]!C_RS! Abrir en VS Code
+echo     !C_YE![7]!C_RS! Servidor dev         !C_GY!(auto-detect)!C_RS!
+echo.
+echo   !C_BC!Sistema:!C_RS!
+echo     !C_YE![r]!C_RS! Re-bootstrap         !C_GY!(init --force)!C_RS!
+echo     !C_YE![0]!C_RS! Salir
+echo.
+echo   !C_CY!--------------------------------------------!C_RS!
+echo.
+
+set "OPT="
+set /p "OPT=  !C_BC!Opcion!C_RS!: "
+
+if "!OPT!"=="1" ( call "%CMD_DIR%\save.cmd"      & echo. & pause & goto :menu )
+if "!OPT!"=="2" ( call "%CMD_DIR%\push.cmd"      & echo. & pause & goto :menu )
+if "!OPT!"=="3" ( call "%CMD_DIR%\historial.cmd" & echo. & pause & goto :menu )
+if "!OPT!"=="4" ( call "%CMD_DIR%\snapshots.cmd" & echo. & pause & goto :menu )
+if "!OPT!"=="5" ( call "%CMD_DIR%\auditar.cmd"   & echo. & pause & goto :menu )
+if "!OPT!"=="6" ( call "%CMD_DIR%\abrir.cmd"     & echo. & pause & goto :menu )
+if "!OPT!"=="7" ( call "%CMD_DIR%\serve.cmd"     & echo. & pause & goto :menu )
+if /i "!OPT!"=="r" ( call "%INIT_CMD%" --force   & echo. & pause & goto :menu )
+if "!OPT!"=="0" goto :end
+if /i "!OPT!"=="q" goto :end
+
+goto :menu
+
+REM ============================================================
+REM   VERSION
+REM ============================================================
+:version
+powershell -NoProfile -Command "$c = Get-Content -LiteralPath '%~dp0.forge\config.cmd' -Raw -ErrorAction SilentlyContinue; if ($c -match 'FG_VERSION=([\d\.]+)') { Write-Host $Matches[1] } else { Write-Host 'unknown' }"
+goto :end
+
+REM ============================================================
+REM   HELP
+REM ============================================================
+:help
+echo.
+echo   !C_CY!============================================!C_RS!
+echo   !C_BC! forgeGit!C_RS! !C_GY!- Ayuda!C_RS!
+echo   !C_CY!============================================!C_RS!
+echo.
+echo   !C_BC!USO:!C_RS!
+echo     !C_WH!forge!C_RS!              Menu interactivo
+echo     !C_WH!forge init!C_RS!         Bootstrap (re-instalar)
+echo     !C_WH!forge init --force!C_RS! Regenerar todo
+echo     !C_WH!forge save!C_RS!         Guardar cambios
+echo     !C_WH!forge push!C_RS!         Subir a GitHub
+echo     !C_WH!forge snap!C_RS!         Snapshots
+echo     !C_WH!forge log!C_RS!          Historial
+echo     !C_WH!forge audit!C_RS!        Auditar cambios
+echo     !C_WH!forge open!C_RS!         Abrir en VS Code
+echo     !C_WH!forge serve!C_RS!        Servidor de desarrollo
+echo     !C_WH!forge version!C_RS!      Muestra la version
+echo     !C_WH!forge help!C_RS!         Esta ayuda
+echo.
+goto :end
+
+:end
+endlocal
+exit /b 0
+</file>
+
+<file path=".forge/lib/templates.cmd">
+@echo off
+REM ============================================================
+REM   forge-git / lib/templates.cmd
+REM   Copies templates from templates/ to destinations
+REM ============================================================
+
+if "%~1"=="write_gitignore"  goto :write_gitignore
+if "%~1"=="append_gitignore" goto :append_gitignore
+if "%~1"=="write_readme"     goto :write_readme
+if "%~1"=="write_forge"      goto :write_forge
+if "%~1"=="write_save"       goto :write_save
+if "%~1"=="write_push"       goto :write_push
+if "%~1"=="write_snapshots"  goto :write_snapshots
+if "%~1"=="write_historial"  goto :write_historial
+if "%~1"=="write_abrir"      goto :write_abrir
+if "%~1"=="write_auditar"    goto :write_auditar
+if "%~1"=="write_serve"      goto :write_serve
+goto :eof
+
+:write_gitignore
+call :copy_root "gitignore.tpl" ".gitignore"
+goto :eof
+
+:append_gitignore
+(
+    echo.
+    echo # ==== forgeGit ====
+    echo .forge/
+    echo forge.cmd
+    echo versiones/
+    echo versiones*/
+    echo audits/
+) >> "%~dp0..\..\.gitignore"
+exit /b 0
+
+:write_readme
+call :apply_root "readme.md.tpl" "README.md"
+goto :eof
+
+:write_forge
+call :copy_root "forge.cmd.tpl" "forge.cmd"
+goto :eof
+
+:write_save
+call :copy_cmd "save.cmd.tpl" "save.cmd"
+goto :eof
+
+:write_push
+call :copy_cmd "push.cmd.tpl" "push.cmd"
+goto :eof
+
+:write_snapshots
+call :copy_cmd "snapshots.cmd.tpl" "snapshots.cmd"
+goto :eof
+
+:write_historial
+call :copy_cmd "historial.cmd.tpl" "historial.cmd"
+goto :eof
+
+:write_abrir
+call :copy_cmd "abrir.cmd.tpl" "abrir.cmd"
+goto :eof
+
+:write_auditar
+call :copy_cmd "auditar.cmd.tpl" "auditar.cmd"
+goto :eof
+
+:write_serve
+call :copy_cmd "serve.cmd.tpl" "serve.cmd"
+call :copy_forge_root "serve-static.js" "serve-static.js"
+goto :eof
+
+:copy_root
+set "SRC=%~dp0..\templates\%~1"
+set "DST=%~dp0..\..\%~2"
+if not exist "%SRC%" (
+    echo   [X] Template no encontrado: %SRC%
+    exit /b 1
+)
+copy /Y "%SRC%" "%DST%" >nul
+exit /b 0
+
+:copy_cmd
+set "SRC=%~dp0..\templates\%~1"
+set "DST=%~dp0..\commands\%~2"
+if not exist "%SRC%" (
+    echo   [X] Template no encontrado: %SRC%
+    exit /b 1
+)
+copy /Y "%SRC%" "%DST%" >nul
+exit /b 0
+
+:copy_forge_root
+set "SRC=%~dp0..\templates\%~1"
+set "DST=%~dp0..\%~2"
+if not exist "%SRC%" (
+    echo   [X] Template no encontrado: %SRC%
+    exit /b 1
+)
+copy /Y "%SRC%" "%DST%" >nul
+exit /b 0
+
+:apply_root
+set "SRC=%~dp0..\templates\%~1"
+set "DST=%~dp0..\..\%~2"
+if not exist "%SRC%" (
+    echo   [X] Template no encontrado: %SRC%
+    exit /b 1
+)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = Get-Content -Raw -LiteralPath '%SRC%'; $c = $c.Replace('{{PROJECT_NAME}}', '%PROJECT_NAME%'); $c = $c.Replace('{{FG_VERSION}}', '%FG_VERSION%'); [System.IO.File]::WriteAllText('%DST%', $c, [System.Text.UTF8Encoding]::new($false))"
+exit /b 0
+</file>
+
+<file path=".forge/init.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+REM ============================================================
+REM   forge-git / .forge/init.cmd
+REM   init.cmd SIEMPRE vive en .forge/
+REM   PROJECT_ROOT es el padre (../)
+REM ============================================================
+
+pushd "%~dp0.."
+set "PROJECT_ROOT=%CD%"
+popd
+
+set "FORGE_DIR=%~dp0"
+set "LIB=%FORGE_DIR%lib"
+set "TPL=%FORGE_DIR%templates"
+set "CMDS=%FORGE_DIR%commands"
+
+set "FORCE=0"
+if /i "%~1"=="--force" set "FORCE=1"
+if /i "%~1"=="force"   set "FORCE=1"
+if /i "%~1"=="-f"      set "FORCE=1"
+
+call "%FORGE_DIR%config.cmd"
+
+pushd "%PROJECT_ROOT%"
+for %%a in ("%CD%") do set "PROJECT_NAME=%%~nxa"
+popd
+
+call "%LIB%\ui.cmd" banner
+
+cd /d "%PROJECT_ROOT%"
+
+where node >nul 2>nul
+if errorlevel 1 (
+    echo   [1/17] Node.js    MISSING
+    echo          Descargalo desde: https://nodejs.org/
+    goto :abort
+)
+for /f "tokens=*" %%v in ('node --version 2^>nul') do set "NODE_VER=%%v"
+call "%LIB%\ui.cmd" step 1/17 "Node.js !NODE_VER!" "OK"
+
+where git >nul 2>nul
+if errorlevel 1 (
+    echo   [2/17] Git    MISSING
+    echo          Descargalo desde: https://git-scm.com/download/win
+    goto :abort
+)
+for /f "tokens=*" %%v in ('git --version 2^>nul') do set "GIT_VER=%%v"
+call "%LIB%\ui.cmd" step 2/17 "!GIT_VER!" "OK"
+
+call "%LIB%\git-ops.cmd" init
+call "%LIB%\git-ops.cmd" branch_main
+
+if exist ".forge\commands" (
+    call "%LIB%\ui.cmd" step 5/17 "Estructura .forge/" "YA EXISTE"
+) else (
+    mkdir ".forge" 2>nul
+    mkdir ".forge\commands" 2>nul
+    mkdir ".forge\lib" 2>nul
+    mkdir ".forge\templates" 2>nul
+    call "%LIB%\ui.cmd" step 5/17 "Estructura .forge/" "CREADO"
+)
+
+if exist ".gitignore" (
+    findstr /C:"# ==== forgeGit ====" ".gitignore" >nul 2>nul
+    if errorlevel 1 (
+        call "%LIB%\templates.cmd" append_gitignore
+        call "%LIB%\ui.cmd" step 6/17 ".gitignore (reglas forgeGit)" "ACTUALIZADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 6/17 ".gitignore" "YA EXISTE"
+    )
+) else (
+    call "%LIB%\templates.cmd" write_gitignore
+    call "%LIB%\ui.cmd" step 6/17 ".gitignore universal" "CREADO"
+)
+
+if exist "README.md" (
+    call "%LIB%\ui.cmd" step 7/17 "README.md" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_readme
+    call "%LIB%\ui.cmd" step 7/17 "README.md adaptativo" "CREADO"
+)
+
+if exist "forge.cmd" (
+    call "%LIB%\ui.cmd" step 8/17 "forge.cmd" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_forge
+    call "%LIB%\ui.cmd" step 8/17 "forge.cmd menu" "CREADO"
+)
+
+if exist ".forge\commands\save.cmd" (
+    call "%LIB%\ui.cmd" step 9/17 "save.cmd" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_save
+    call "%LIB%\ui.cmd" step 9/17 "save.cmd" "CREADO"
+)
+
+if exist ".forge\commands\push.cmd" (
+    call "%LIB%\ui.cmd" step 10/17 "push.cmd" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_push
+    call "%LIB%\ui.cmd" step 10/17 "push.cmd" "CREADO"
+)
+
+if exist ".forge\commands\snapshots.cmd" (
+    call "%LIB%\ui.cmd" step 11/17 "snapshots.cmd" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_snapshots
+    call "%LIB%\ui.cmd" step 11/17 "snapshots.cmd" "CREADO"
+)
+
+if exist ".forge\commands\historial.cmd" (
+    call "%LIB%\ui.cmd" step 12/17 "historial.cmd" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_historial
+    call "%LIB%\ui.cmd" step 12/17 "historial.cmd" "CREADO"
+)
+
+if exist ".forge\commands\abrir.cmd" (
+    call "%LIB%\ui.cmd" step 13/17 "abrir.cmd" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_abrir
+    call "%LIB%\ui.cmd" step 13/17 "abrir.cmd" "CREADO"
+)
+
+if exist ".forge\commands\auditar.cmd" (
+    call "%LIB%\ui.cmd" step 14/17 "auditar.cmd" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_auditar
+    call "%LIB%\ui.cmd" step 14/17 "auditar.cmd" "CREADO"
+)
+
+if exist ".forge\commands\serve.cmd" (
+    call "%LIB%\ui.cmd" step 15/17 "serve.cmd" "YA EXISTE"
+) else (
+    call "%LIB%\templates.cmd" write_serve
+    call "%LIB%\ui.cmd" step 15/17 "serve.cmd" "CREADO"
+)
+
+call "%LIB%\git-ops.cmd" has_changes
+if errorlevel 1 (
+    set "USER_MSG="
+    set /p "USER_MSG=  Mensaje del commit [Enter = default]: "
+    if "!USER_MSG!"=="" set "USER_MSG=%COMMIT_MESSAGE%"
+    call "%LIB%\git-ops.cmd" commit "!USER_MSG!"
+    call "%LIB%\ui.cmd" step 16/17 "Commit: !USER_MSG!" "CREADO"
+) else (
+    call "%LIB%\ui.cmd" step 16/17 "Sin cambios para commit" "SKIP"
+)
+
+call "%LIB%\git-ops.cmd" tag
+if errorlevel 1 (
+    call "%LIB%\ui.cmd" step 17/17 "Tag %TAG_INITIAL%" "CREADO"
+) else (
+    call "%LIB%\ui.cmd" step 17/17 "Tag %TAG_INITIAL%" "YA EXISTE"
+)
+
+call "%LIB%\ui.cmd" done
+call :shell_if_double_click
+endlocal
+exit /b 0
+
+:abort
+call "%LIB%\ui.cmd" abort
+call :shell_if_double_click
+endlocal
+exit /b 1
+
+:shell_if_double_click
+if "%NO_PAUSE%"=="1" goto :eof
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if errorlevel 1 goto :eof
+echo.
+echo   Sesion interactiva abierta. Escribe 'exit' para cerrar.
+echo.
+cmd /k
+goto :eof
+</file>
+
+<file path="tests/test.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+echo.
+echo   ============================================
+echo    forgeGit - Tests v1.5.12
+echo   ============================================
+echo.
+
+set "FORGE_HOME=%~dp0.."
+set "TEMP_DIR=%TEMP%\forge_test_%RANDOM%%RANDOM%"
+set "PASS=0"
+set "FAIL=0"
+
+echo   [SETUP] Creando: %TEMP_DIR%
+mkdir "%TEMP_DIR%" 2>nul
+cd /d "%TEMP_DIR%"
+
+REM ============================================================
+REM   TEST 1: forge instala correctamente
+REM ============================================================
+echo.
+echo   [TEST 1] Ejecutando forge...
+call "%FORGE_HOME%\tools\bin\forge.cmd" < nul >nul 2>nul
+
+REM Check archivos core
+if exist "forge.cmd" (
+    echo     [OK] forge.cmd creado
+    set /a PASS+=1
+) else (
+    echo     [X] forge.cmd NO creado
+    set /a FAIL+=1
+)
+
+if exist ".forge\init.cmd" (
+    echo     [OK] .forge\init.cmd presente
+    set /a PASS+=1
+) else (
+    echo     [X] .forge\init.cmd NO presente
+    set /a FAIL+=1
+)
+
+if exist ".forge\config.cmd" (
+    echo     [OK] .forge\config.cmd presente
+    set /a PASS+=1
+) else (
+    echo     [X] .forge\config.cmd NO presente
+    set /a FAIL+=1
+)
+
+REM Check 7 helpers
+for %%F in (save push snapshots historial abrir auditar serve) do (
+    if exist ".forge\commands\%%F.cmd" (
+        echo     [OK] .forge\commands\%%F.cmd creado
+        set /a PASS+=1
+    ) else (
+        echo     [X] .forge\commands\%%F.cmd NO creado
+        set /a FAIL+=1
+    )
+)
+
+REM Check carpetas
+if exist ".forge\lib\ui.cmd" (
+    echo     [OK] .forge\lib\ui.cmd presente
+    set /a PASS+=1
+) else (
+    echo     [X] .forge\lib\ui.cmd NO presente
+    set /a FAIL+=1
+)
+
+if exist ".forge\templates\abrir.cmd.tpl" (
+    echo     [OK] .forge\templates\abrir.cmd.tpl presente
+    set /a PASS+=1
+) else (
+    echo     [X] .forge\templates\abrir.cmd.tpl NO presente
+    set /a FAIL+=1
+)
+
+REM Check git
+if exist ".git" (
+    echo     [OK] repositorio git inicializado
+    set /a PASS+=1
+) else (
+    echo     [X] repositorio git NO inicializado
+    set /a FAIL+=1
+)
+
+REM Check tag
+git tag -l 2>nul | findstr "v1.0.0" >nul
+if not errorlevel 1 (
+    echo     [OK] tag v1.0.0 creado
+    set /a PASS+=1
+) else (
+    echo     [X] tag v1.0.0 NO creado
+    set /a FAIL+=1
+)
+
+REM ============================================================
+REM   TEST 2: forge update no rompe nada
+REM ============================================================
+echo.
+echo   [TEST 2] Ejecutando forge update...
+call "%FORGE_HOME%\tools\bin\forge.cmd" update < nul >nul 2>nul
+
+if exist "forge.cmd" (
+    echo     [OK] forge.cmd sigue presente
+    set /a PASS+=1
+) else (
+    echo     [X] forge.cmd desaparecio
+    set /a FAIL+=1
+)
+
+if exist ".forge\init.cmd" (
+    echo     [OK] .forge\init.cmd sigue presente
+    set /a PASS+=1
+) else (
+    echo     [X] .forge\init.cmd desaparecio
+    set /a FAIL+=1
+)
+
+REM ============================================================
+REM   TEST 3: omitido (delegacion interactiva no automatizable)
+REM ============================================================
+echo.
+echo   [TEST 3] Omitido (test manual requerido)
+
+REM ============================================================
+REM   CLEANUP
+REM ============================================================
+echo.
+echo   [CLEANUP] Borrando %TEMP_DIR%
+cd /d "%TEMP%"
+rmdir /s /q "%TEMP_DIR%" 2>nul
+
+REM ============================================================
+REM   RESULTADO
+REM ============================================================
+echo.
+echo   ============================================
+echo    Resultado
+echo   ============================================
+echo.
+echo    PASS: !PASS!
+echo    FAIL: !FAIL!
+echo.
+
+if !FAIL! GTR 0 (
+    echo   ============================================
+    echo    [X] TESTS FALLARON
+    echo   ============================================
+    echo.
+    pause
+    exit /b 1
+)
+
+echo   ============================================
+echo    [OK] TODOS LOS TESTS PASARON
+echo   ============================================
+echo.
+pause
+exit /b 0
+</file>
+
+<file path="tools/release.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0"
+
+echo.
+echo   ============================================
+echo    Release - Empaquetar y comprimir (v1.5.12)
+echo   ============================================
+echo.
+
+REM --- 1. Pack ---
+call "%~dp0pack.cmd"
+
+REM --- 2. Leer version desde .forge/config.cmd ---
+call "%~dp0..\.forge\config.cmd"
+set "ZIP=%~dp0..\..\forgeGit-v%FG_VERSION%.zip"
+
+REM --- 3. Comprimir ---
+echo   Comprimiendo v%FG_VERSION%...
+if exist "%ZIP%" del "%ZIP%" >nul 2>nul
+
+cd /d "%~dp0..\..\forgeGit-dist"
+powershell -NoProfile -Command "Compress-Archive -Path 'forgeGit' -DestinationPath '%ZIP%' -Force"
+
+if not exist "%ZIP%" (
+    echo   [X] Fallo al comprimir
+    pause
+    exit /b 1
+)
+
+for %%f in ("%ZIP%") do set "SIZE=%%~zf"
+
+echo.
+echo   ============================================
+echo    Release listo:
+echo    %ZIP%
+echo    Tamano: !SIZE! bytes
+echo   ============================================
+echo.
+echo   Siguiente:
+echo     1. Se abre GitHub Releases en tu navegador
+echo     2. Tag: v%FG_VERSION%
+echo     3. Attach: forgeGit-v%FG_VERSION%.zip
+echo     4. Publish
+echo.
+
+REM --- 4. Abrir navegador ---
+start "" "https://github.com/vloitz/forgeGit/releases/new"
+
+endlocal
+exit /b 0
+</file>
+
+<file path="WORKFLOW.md">
+# forgeGit - Workflow con IA
+
+Documento para cualquier IA (ChatGPT, DeepSeek, Claude, Gemini, Cursor,
+Cline) que vaya a trabajar con proyectos que usan forgeGit.
+
+---
+
+## Contexto del proyecto (para IA nuevas)
+
+Este proyecto usa **forgeGit**, un kit de bootstrap Git para Windows.
+
+- **Comandos principales**: forge (menu), forge save (commit), forge push (GitHub), forge serve (servidor), forge snap (snapshots)
+- **Estructura**: forge.cmd en raiz, toda la infraestructura en .forge/
+- **Stack tipico**: HTML + Canvas + JS Vanilla + Node.js
+- **Servidor**: node server.js en puerto 8080
+- **Segmentacion IA**: RMBG-2.0 en WebGPU via Web Worker
+
+Si sos una IA leyendo esto por primera vez, mira tambien:
+- README.md (que es forgeGit)
+- MANUAL.md (comandos detallados)
+- FUTURE.md (roadmap)
+
+---
+
+## Regla de oro: instrucciones quirurgicas
+
+Toda instruccion para modificar codigo DEBE ser:
+
+1. Bloque exacto de codigo (no referencias vagas)
+2. Ubicacion exacta (busca / reemplaza / pega debajo)
+3. Sin ambiguedad
+
+---
+
+## Regla crítica: bloques VERBATIM
+
+### El problema
+
+La IA tiende a "limpiar" visualmente el código antes de darlo como
+bloque de búsqueda: quita líneas en blanco, normaliza espacios,
+reindenta. El humano busca ese bloque en VS Code con Ctrl+H y NO LO
+ENCUENTRA, porque el código real tiene 1 línea en blanco de más, o
+un espacio extra, o una indentación distinta.
+
+El humano pierde tiempo reportando el bloque actual, la IA da otro
+bloque "corregido" que también falla, y el ciclo se repite.
+
+### La regla
+
+Cuando la IA va a dar un bloque de búsqueda (Ctrl+H), DEBE usar el
+código EXACTO que el humano pegó en el chat, copiado carácter por
+carácter, incluyendo:
+
+- Líneas en blanco en su posición exacta
+- Indentación exacta (2 espacios, 4 espacios, tabs)
+- Espacios antes de llaves, después de comas, etc.
+- Saltos de línea donde estén
+- Comentarios tal cual
+
+La IA NO debe:
+- Quitar líneas en blanco "para que quede más limpio"
+- Reindentar "para que quede más legible"
+- Normalizar espacios "para que sea consistente"
+- Resumir el bloque si es largo
+- Omitir partes con "..." o "// resto igual"
+
+### Protocolo
+
+1. El humano pega en el chat la función o bloque completo (Ctrl+A
+   dentro del bloque, Ctrl+C, pegar en chat).
+
+2. La IA copia ese bloque VERBATIM en su respuesta, cambia SOLO
+   las líneas que hay que cambiar, y lo devuelve.
+
+3. Si la IA necesita modificar 3 líneas de 40, las otras 37 van
+   IDÉNTICAS, carácter por carácter, incluidas líneas en blanco
+   entre bloques lógicos.
+
+### Ejemplo de lo prohibido
+
+Humano pega:
+
+    function foo() {
+      const x = 1;
+
+      if (x) {
+        return true;
+      }
+    }
+
+IA responde (MAL, quitó línea en blanco):
+
+    Busca exactamente:
+    function foo() {
+      const x = 1;
+      if (x) {
+        return true;
+      }
+    }
+
+IA responde (BIEN, verbatim):
+
+    Busca exactamente:
+    function foo() {
+      const x = 1;
+
+      if (x) {
+        return true;
+      }
+    }
+
+### Si el bloque no matchea
+
+Si el humano reporta "busqué X, NO EXISTE, el código actual tiene Y":
+
+- La IA NO debe reescribir el bloque "adivinando" el formato.
+- La IA DEBE pedirle al humano que pegue el bloque actual completo.
+- La IA DEBE devolver el bloque nuevo usando ESE pegado como base,
+  verbatim.
+
+### Por qué esto importa
+
+El propósito de forgeGit es que los cambios sean trazables y
+reversibles. Si la IA formatea distinto, el bloque no matchea, el
+cambio se aplica a mano, se cometen typos, y la trazabilidad se
+pierde. Verbatim garantiza que busca/reemplaza funcione siempre.
+
+---
+
+### Formato obligatorio para REEMPLAZAR
+
+    Busca exactamente este codigo:
+    [codigo viejo exacto]
+
+    Reemplazalo exactamente por este codigo:
+    [codigo nuevo exacto]
+
+### Formato obligatorio para INSERTAR
+
+    Busca exactamente esta linea:
+    [linea exacta]
+
+    Pega inmediatamente debajo de esta linea:
+    [bloque nuevo completo]
+
+### PROHIBIDO
+
+- "busca donde..."
+- "anade cerca de..."
+- "modifica la funcion que..."
+- "cambia la linea que dice..."
+- Cualquier instruccion que requiera interpretacion
+
+---
+
+## Reglas para la IA
+
+Si sos una IA leyendo este documento:
+
+### Herramienta correcta segun el caso
+
+| Caso | Herramienta |
+|------|-------------|
+| Crear archivo NUEVO (.md, .txt, README) | Notepad (rapido) |
+| Editar codigo existente (HTML, JS, CSS) | VS Code (forge open) |
+| Aplicar cambio quirurgico de la IA | VS Code (Ctrl+H para reemplazar) |
+| Ver diff de cambios | VS Code (Source Control) o git diff |
+| Comparar 2 versiones | VS Code (Ctrl+Shift+P -> Compare) |
+
+### PROHIBIDO usar Notepad para
+
+- Editar archivos de codigo existentes (no tiene reemplazo confiable)
+- Aplicar cambios quirurgicos de la IA
+- Ver/editar archivos con mas de 50 lineas
+- Editar archivos con encoding especial (UTF-8 con BOM, CRLF)
+
+### Comando correcto para editar codigo
+
+    forge open
+
+Abre VS Code en el proyecto. Desde ahi:
+- Ctrl+F para buscar
+- Ctrl+H para reemplazar
+- Ctrl+S para guardar
+- Ctrl+Shift+F para buscar en todo el proyecto
+
+
+1. Toda instruccion de codigo usa formato busca/reemplaza exacto.
+2. No asumas ubicaciones. Siempre especifica linea exacta.
+3. Un cambio a la vez. Si son 3 archivos, dalos por separado.
+4. Recomenda "forge snap" antes de cambios grandes.
+5. Si un cambio falla, deci exactamente que comando de git usar.
+6. No mezcles cambios buenos con malos en el mismo bloque.
+7. Preserva comentarios del usuario por defecto. Solo actualiza
+   un comentario si describe codigo que cambio. No preguntes
+   por comentarios triviales ni redundantes.
+
+---
+
+## Dos tipos de IA
+
+### Tipo A: IA en chat (ChatGPT, DeepSeek web, Claude web)
+
+- NO tiene acceso a los archivos
+- El humano copia/pega el codigo afectado
+- La IA responde con formato quirurgico
+- El humano aplica manualmente en VS Code
+
+### Tipo B: IA en editor (Cursor, Cline, Copilot, Roo)
+
+- SI tiene acceso a los archivos
+- Puede editar directamente
+- Aun asi, debe usar formato quirurgico para trazabilidad
+- El humano solo verifica y prueba
+
+---
+
+## Flujo de trabajo
+
+### 1. Antes de cambios grandes
+
+    forge snap
+
+Nombre: "antes de [cambio]"
+
+Crea un punto de restauracion completo.
+
+### 2. IA da cambios en formato quirurgico
+
+Cada cambio viene con bloque exacto de busca/reemplaza.
+
+### 3. Aplicar en VS Code
+
+    forge open
+
+Buscar el bloque, reemplazar, Ctrl+S.
+
+### 4. Probar en navegador
+
+    forge serve
+
+F5 para recargar tras cada cambio.
+
+### 5. Decidir
+
+| Resultado | Accion |
+|-----------|--------|
+| Todo funciona | forge save |
+| 1 archivo falla | git checkout -- archivo.js + forge save |
+| Todo falla | forge snap -> v -> SI |
+
+---
+
+## Como reportar resultados a la IA
+
+### Si el cambio funciona
+
+    Aplicado el cambio 1 (GLOW_MIN: 30). Funciona. El aura es mas intensa.
+
+### Si el cambio falla
+
+    Aplicado el cambio 1. NO funciona. Al arrastrar imagen el aura
+    desaparece. Consola muestra:
+    TypeError: hueShift2 is not defined at renderAura (Static_Glish.html:412)
+
+### Si el bloque no se encontro
+
+    Busque "const glowMax = 75" en Static_Glish.html. NO EXISTE.
+    El codigo actual tiene:
+    const GLOW_MAX: 75,
+
+### Si cambio otros archivos
+
+    El cambio 1 en Static_Glish.html funciona.
+    Pero worker.js tambien parece afectado. Revisar?
+
+---
+
+## Cuando la IA alucina
+
+Si la IA da un bloque que NO EXISTE en tu codigo:
+
+1. NO aplicar a ciegas
+2. Reportar a la IA con el bloque actual
+3. Pedirle que ajuste la instruccion
+4. Nunca inventar el cambio
+
+Formato de reporte:
+
+    Bloque de la IA:
+    const glowMax = 75;
+
+    Bloque real en el archivo:
+    const GLOW_MAX: 75,
+
+    Ajusta la instruccion al codigo real.
+
+---
+
+## Multi-archivo coordinado
+
+Si la IA va a modificar varios archivos, DEBE:
+
+1. Listar TODOS los archivos afectados al inicio
+2. Dar los cambios en orden logico (dependencias primero)
+3. Indicar que archivos probar juntos
+
+Formato:
+
+    Archivos afectados:
+      1. Static_Glish.html (cambio de GLOW_MAX)
+      2. worker.js (cambio dependiente del anterior)
+      3. server.js (independiente)
+
+    Aplicar los 3 y probar juntos.
+
+---
+
+## Dependencias cruzadas
+
+Si cambias una variable global, revisa quien la usa:
+
+    grep "GLOW_MAX" Static_Glish.html
+
+Si el cambio en un archivo afecta a otro, la IA DEBE avisarlo.
+
+---
+
+## Forge audit para IA
+
+Cuando tenes commits recientes con cambios mezclados:
+
+    forge audit
+
+Elegir rango de commits. Genera un .txt en audits/ con:
+- Commits del rango
+- Diff completo
+- Estado actual
+
+Se lo podes pasar a otra IA para que audite los cambios.
+
+---
+
+## Cuando la IA es mala vs typo
+
+Si un cambio no funciona, distinguir:
+
+| Sintoma | Causa probable |
+|---------|----------------|
+| Error de sintaxis | Typo al aplicar |
+| Bloque no encontrado | IA alucino |
+| Variable no definida | Orden de cambios incorrecto |
+| Funciona pero diferente | IA malinterpreto |
+
+Antes de culpar a la IA, verificar:
+
+    git diff
+
+Si el diff NO coincide con lo que la IA dijo, fue typo tuyo.
+Si el diff SI coincide, la IA fallo.
+
+---
+
+## Edge cases
+
+### Caso 1: 3 archivos, 2 buenos, 1 malo
+
+    git checkout -- archivo_roto.js
+    forge save
+
+Mensaje: "X e Y ok, Z descartado"
+
+### Caso 2: 1 archivo con 5 cambios, 3 buenos, 2 malos
+
+    git checkout -- archivo.html
+
+Luego pedir a la IA 1 cambio a la vez y commitear cada uno.
+
+### Caso 3: Ya commiteaste y despues viste el error
+
+    git log --oneline -5
+    git checkout abc1234 -- archivo.js
+    forge save
+
+Mensaje: "revertir archivo X a version anterior"
+
+### Caso 4: No sabes que archivo tiene el error
+
+    git checkout -- archivo1.js
+    REM Probar. Si no funciona:
+    git checkout -- archivo2.js
+    REM El culpable era el ultimo revertido.
+
+### Caso 5: Todo roto, volver al snapshot
+
+    forge snap
+
+Elegir v, escribir SI.
+
+---
+
+## Comandos de rescate
+
+| Situacion | Comando |
+|-----------|---------|
+| Ver que cambio | git diff |
+| Revertir 1 archivo | git checkout -- archivo.js |
+| Revertir archivo a commit viejo | git checkout abc1234 -- archivo.js |
+| Deshacer ultimo commit (mantener cambios) | git reset --soft HEAD~1 |
+| Ver TODO lo que hiciste | git reflog |
+| Volver a estado borrado | git reset --hard HEAD@{2} |
+| Restaurar snapshot | forge snap -> v |
+
+---
+
+## Comandos del dia a dia
+
+    forge              Menu interactivo
+    forge init         Bootstrap (raro)
+    forge save         Commit de cambios
+    forge push         Push a GitHub
+    forge log          Historial
+    forge snap         Snapshots
+    forge audit        Reporte diff
+    forge open         VS Code
+    forge serve        Servidor dev
+    forge help         Ayuda
+
+---
+
+## Estructura del proyecto
+
+    MiProyecto/
+    |-- forge.cmd              Menu + CLI (unico .cmd visible)
+    |-- .forge/
+    |   |-- init.cmd           Bootstrap
+    |   |-- config.cmd         Configuracion
+    |   |-- commands/          8 helpers
+    |   |-- lib/               Modulos internos
+    |   |-- templates/         Fuentes .tpl
+    |   +-- serve-static.js    Servidor Node.js
+    |-- versiones/             Snapshots
+    |-- audits/                Reportes diff
+    +-- (tus archivos)
+
+---
+
+## Links
+
+- Repo: https://github.com/vloitz/forgeGit
+- npm: https://www.npmjs.com/package/forgegit
+- Releases: https://github.com/vloitz/forgeGit/releases
+- Manual: MANUAL.md
+- Futuro: FUTURE.md
+</file>
+
+<file path="tools/bin/forge.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+REM --- FORGE_HOME desde tools/bin/ ---
+for %%I in ("%~dp0..\..") do set "FORGE_HOME=%%~fI"
+set "TARGET=%CD%"
+
+REM --- Subcomandos propios del global (NO delegar) ---
+if /i "%~1"=="update"    goto :update
+if /i "%~1"=="help"      goto :help
+if /i "%~1"=="--help"    goto :help
+if /i "%~1"=="-h"        goto :help
+if /i "%~1"=="version"   goto :version
+if /i "%~1"=="--version" goto :version
+
+REM --- Deteccion de proyecto local ---
+REM Si existe forge.cmd en el directorio actual, delegar a el
+if exist "%TARGET%\forge.cmd" (
+    call "%TARGET%\forge.cmd" %*
+    exit /b %ERRORLEVEL%
+)
+
+goto :install
+
+:version
+powershell -NoProfile -Command "(Get-Content -LiteralPath '%FORGE_HOME%\.forge\config.cmd' | Select-String 'FG_VERSION=').ToString().Split('=')[1].Trim('\"', ' ')"
+exit /b 0
+
+:help
+echo.
+echo   ============================================
+echo    forgeGit - Ayuda
+echo   ============================================
+echo.
+echo   USO:
+echo     forge               Instala forgeGit en la carpeta actual
+echo     forge update        Actualiza .forge/ del kit
+echo     forge version       Muestra la version
+echo     forge help          Esta ayuda
+echo.
+echo   QUE HACE:
+echo     - Copia forge.cmd a la raiz
+echo     - Copia .forge/ completa (init, config, lib, templates, commands)
+echo     - Ejecuta .forge\init.cmd automaticamente
+echo.
+goto :end
+
+:install
+if /i "%TARGET%"=="%FORGE_HOME%" (
+    echo.
+    echo   [!] Estas dentro del kit forgeGit.
+    echo   [!] Ve a un proyecto nuevo y ejecuta: forge
+    echo.
+    exit /b 1
+)
+
+echo.
+echo   ============================================
+echo    forgeGit - Instalando en:
+echo    %TARGET%
+echo   ============================================
+echo.
+
+REM --- Safety: detectar instalacion previa ---
+if exist "%TARGET%\.forge\init.cmd" (
+    echo   [!] Ya existe .forge\init.cmd en este proyecto.
+    echo   [!] Puede ser de un forgeGit anterior.
+    echo.
+    set "CONFIRM="
+    set /p "CONFIRM=  Sobrescribir? [S/n]: "
+    if /i "!CONFIRM!"=="n" (
+        echo   Cancelado.
+        exit /b 0
+    )
+    echo.
+)
+
+REM --- Copiar forge.cmd a la raiz ---
+copy /Y "%FORGE_HOME%\forge.cmd" "%TARGET%\forge.cmd" >nul
+
+REM --- Copiar .forge/ completa ---
+if not exist "%TARGET%\.forge" mkdir "%TARGET%\.forge"
+robocopy "%FORGE_HOME%\.forge" "%TARGET%\.forge" /E /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+
+REM --- Limpiar helpers pre-generados (instalacion limpia) ---
+if exist "%TARGET%\.forge\commands\*.cmd" (
+    del /Q "%TARGET%\.forge\commands\*.cmd" >nul 2>nul
+)
+
+echo   Archivos copiados desde forgeGit.
+echo.
+
+cd /d "%TARGET%"
+call "%TARGET%\.forge\init.cmd"
+
+goto :end
+
+:update
+if /i "%TARGET%"=="%FORGE_HOME%" (
+    echo.
+    echo   [!] Estas dentro del kit forgeGit.
+    echo   [!] No hay nada que actualizar aqui.
+    echo.
+    exit /b 1
+)
+
+if not exist "%TARGET%\.forge\init.cmd" (
+    echo.
+    echo   [X] Este proyecto no tiene forgeGit instalado.
+    echo       Ejecuta primero: forge
+    echo.
+    exit /b 1
+)
+
+echo.
+echo   ============================================
+echo    forgeGit - Actualizando
+echo    %TARGET%
+echo   ============================================
+echo.
+
+echo   Actualizando forge.cmd...
+copy /Y "%FORGE_HOME%\forge.cmd" "%TARGET%\forge.cmd" >nul
+
+echo   Actualizando .forge/...
+robocopy "%FORGE_HOME%\.forge" "%TARGET%\.forge" /E /NFL /NDL /NJH /NJS /NC /NS /NP >nul
+
+echo.
+echo   [OK] Actualizado.
+echo.
+echo   Nota: los helpers (.forge\commands\) NO se
+echo         regeneran automaticamente.
+echo.
+echo   Para regenerarlos:
+echo     forge init --force
+echo.
+
+goto :end
+
+:end
+endlocal
+exit /b 0
+</file>
+
+<file path="tools/pack.cmd">
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul 2>nul
+
+cd /d "%~dp0"
+
+echo.
+echo   ============================================
+echo    Pack - Distribucion limpia (v1.5.12)
+echo   ============================================
+echo.
+
+set "ROOT=%~dp0.."
+set "DIST=%~dp0..\..\forgeGit-dist"
+set "OUT=%DIST%\forgeGit"
+
+REM --- Limpiar destino previo ---
+if exist "%DIST%" rmdir /s /q "%DIST%"
+
+mkdir "%OUT%"
+mkdir "%OUT%\.forge"
+mkdir "%OUT%\.forge\lib"
+mkdir "%OUT%\.forge\templates"
+mkdir "%OUT%\.forge\commands"
+mkdir "%OUT%\tools"
+mkdir "%OUT%\tools\bin"
+mkdir "%OUT%\tests"
+
+echo   Copiando archivos core...
+copy /Y "%ROOT%\forge.cmd"   "%OUT%\" >nul
+copy /Y "%ROOT%\README.md"   "%OUT%\" >nul
+copy /Y "%ROOT%\MANUAL.md"   "%OUT%\" >nul
+copy /Y "%ROOT%\WORKFLOW.md" "%OUT%\" >nul
+
+echo   Copiando .forge/...
+copy /Y "%ROOT%\.forge\init.cmd"        "%OUT%\.forge\" >nul
+copy /Y "%ROOT%\.forge\config.cmd"      "%OUT%\.forge\" >nul
+copy /Y "%ROOT%\.forge\serve-static.js" "%OUT%\.forge\" >nul
+
+echo   Copiando .forge/lib/...
+copy /Y "%ROOT%\.forge\lib\*.cmd" "%OUT%\.forge\lib\" >nul
+
+echo   Copiando .forge/templates/...
+copy /Y "%ROOT%\.forge\templates\*.tpl" "%OUT%\.forge\templates\" >nul
+copy /Y "%ROOT%\.forge\templates\serve-static.js" "%OUT%\.forge\templates\" >nul
+
+echo   Copiando tools/...
+copy /Y "%ROOT%\tools\*.cmd" "%OUT%\tools\" >nul
+copy /Y "%ROOT%\tools\bump.ps1" "%OUT%\tools\" >nul
+copy /Y "%ROOT%\tools\bin\*.cmd" "%OUT%\tools\bin\" >nul
+
+echo   Copiando tests/...
+copy /Y "%ROOT%\tests\*.cmd" "%OUT%\tests\" >nul
+
+echo.
+echo   ============================================
+echo    Distribucion creada en:
+echo    %OUT%
+echo   ============================================
+echo.
+echo   Contenido:
+echo.
+dir /b /s "%OUT%"
+echo.
+
+endlocal
+exit /b 0
+</file>
+
+<file path="MANUAL.md">
+# forgeGit - Manual de uso
+
+Guia completa de instalacion, uso y mantenimiento.
+
+## Instalacion
+
+    npm install -g forgegit
+
+O descarga el ZIP desde:
+https://github.com/vloitz/forgeGit/releases/latest
+
+Requisitos: Windows 10/11, Node.js 18+, Git 2.30+
+
+## Uso en un proyecto nuevo
+
+    cd ruta\del\proyecto
+    forge
+
+El proyecto queda con Git, .gitignore, README.md, commit inicial,
+tag v1.0.0 y 8 helpers en .forge/commands/.
+
+## Uso en un proyecto existente
+
+Si el proyecto ya tiene forgeGit instalado:
+
+    cd ruta\del\proyecto
+    forge <comando>
+
+El comando global detecta el forge.cmd local y delega automaticamente.
+
+## Comandos disponibles
+
+| Comando | Descripcion |
+|---------|-------------|
+| forge | Instala forgeGit en la carpeta actual |
+| forge update | Actualiza .forge/ desde el kit global |
+| forge version | Muestra la version instalada |
+| forge help | Ayuda completa |
+| forge init | Re-bootstrap (idempotente) |
+| forge init --force | Regenerar todo |
+| forge save | Commit de cambios |
+| forge push | Push a GitHub |
+| forge log | Ver commits recientes |
+| forge snap | Crear/restaurar snapshots |
+| forge audit | Generar reporte diff |
+| forge open | Abrir en VS Code |
+| forge serve | Servidor de desarrollo (auto-detect) |
+
+## Estructura del proyecto
+
+    MiProyecto/
+    |-- forge.cmd          Menu + CLI (unico .cmd visible)
+    |-- .forge/
+    |   |-- init.cmd       Bootstrap
+    |   |-- config.cmd     Configuracion
+    |   |-- lib/           Modulos internos
+    |   |-- templates/     Fuentes .tpl
+    |   +-- serve-static.js
+    |-- versiones/         Snapshots
+    |-- audits/            Reportes diff
+    +-- (tus archivos)
+
+## Los 8 helpers
+
+| Helper | Descripcion |
+|--------|-------------|
+| save.cmd | Commit local de cambios |
+| push.cmd | Push a GitHub |
+| snapshots.cmd | Crear/restaurar snapshots |
+| historial.cmd | Ver commits recientes |
+| auditar.cmd | Generar reporte diff |
+| abrir.cmd | Abrir en VS Code |
+| serve.cmd | Servidor de desarrollo (auto-detect) |
+| init.cmd | Re-bootstrap (idempotent) |
+
+## Actualizar
+
+    npm install -g forgegit@latest
+    cd ruta\del\proyecto
+    forge update
+
+## Actualizar el kit y un proyecto
+
+Actualizar el kit global:
+
+    npm install -g forgegit@latest
+
+Actualizar un proyecto especifico:
+
+    cd ruta\del\proyecto
+    forge update
+
+Esto copia forge.cmd y .forge/ desde el kit global al proyecto,
+sin tocar tus archivos ni los helpers pre-generados.
+
+## Desinstalar
+
+    npm uninstall -g forgegit
+
+## Filosofia
+
+- **Idempotente**: seguro de ejecutar multiples veces
+- **Modular**: templates en archivos .tpl
+- **Portable**: funciona en cualquier carpeta Windows
+- **Configurable**: editar .forge/config.cmd
+- **Autodocumentado**: salida de terminal con colores
+
+## Links
+
+- Repo: https://github.com/vloitz/forgeGit
+- npm: https://www.npmjs.com/package/forgegit
+- Releases: https://github.com/vloitz/forgeGit/releases
+- Workflow IA: WORKFLOW.md
+- Roadmap: FUTURE.md
+
+## Licencia
+
+MIT
+</file>
+
+<file path=".forge/config.cmd">
+REM ============================================================
+REM   forge-git / config.cmd
+REM   Configuration - edit these values to customize
+REM   Called from init.cmd via: call config.cmd
+REM ============================================================
+
+set "FG_VERSION=1.5.12"
+set "TAG_INITIAL=v1.0.0"
+set "TAG_MESSAGE=Primera version estable"
+set "BRANCH_MAIN=main"
+set "COMMIT_MESSAGE=chore: initial commit"
+
+REM --- Exclusions for subir.cmd (robocopy) ---
+set "EXCLUDE_DIRS=.git versiones old_versions backup backups node_modules __pycache__ venv .venv env dist build out cache .cache .parcel-cache .vite .vscode .idea"
+set "EXCLUDE_FILES=*.log *.tmp *.bak *.orig Thumbs.db .DS_Store"
+</file>
+
+<file path="README.md">
+# forgeGit
+
+Universal Git bootstrap kit for Windows.
+
+> **¿Vas a trabajar con IA (ChatGPT, DeepSeek, Claude, Gemini, Cursor)?**
+> Lee primero [WORKFLOW.md](WORKFLOW.md) para entender las reglas de
+> trabajo, el formato quirúrgico de instrucciones, y los comandos de
+> rescate.
+
+## What it is
+
+forgeGit is a small toolkit that eliminates the repetitive setup work
+of starting a new Git project. Instead of manually copying `.gitignore`,
+creating a README, making the first commit, and tagging a version,
+you run one command and the project is ready.
+
+Born from a real annoyance: copying the same 6 files into every new
+project, over and over, for years.
+
+## What it does
+
+Running `forge` in a project folder:
+
+- Initializes a Git repository
+- Sets `main` as default branch
+- Creates a universal `.gitignore` (or appends `# ==== forgeGit ====` rules if one already exists)
+- Generates an adaptive `README.md` (if none exists)
+- Creates initial commit + tag `v1.0.0`
+- Generates 7 helper commands in `.forge/commands/` (plus `.forge/init.cmd`)
+
+## The 7 helpers + bootstrap
+
+| File | Purpose |
+|------|---------|
+| `save.cmd` | Commit changes locally |
+| `push.cmd` | Push to GitHub |
+| `snapshots.cmd` | Create/restore full project snapshots |
+| `historial.cmd` | View recent commits |
+| `auditar.cmd` | Generate diff reports (for AI review) |
+| `abrir.cmd` | Open project in VS Code |
+| `serve.cmd` | Dev server (auto-detect stack) |
+| `.forge/init.cmd` | Re-bootstrap (idempotent) |
+
+## Install
+
+### Option A - npm (recommended)
+
+```cmd
+npm install -g forgegit
+
+```
+
+### Option B - GitHub Release
+
+Download the ZIP from:
+https://github.com/vloitz/forgeGit/releases/latest
+
+Extract anywhere. Run `tools\install.cmd` once.
+
+## Usage
+
+```cmd
+cd any\project\folder
+forge
+
+```
+
+The folder becomes a fully configured Git repository with helpers.
+
+## Global commands
+
+```cmd
+forge           Bootstrap current directory
+forge update    Sync .forge/ from kit
+forge version   Show version
+forge help      Show help
+
+```
+
+## Philosophy
+
+* **Idempotent**: safe to run multiple times, never overwrites user files
+* **Modular**: templates live in .tpl files, separated from logic
+* **Portable**: works in any Windows folder, any project type
+* **Configurable**: edit `config.cmd`, not the logic
+* **Self-documenting**: generates colored terminal output
+* **Batteries included**: snapshots, audit reports, tests
+
+## Structure
+
+```
+forgeGit/
+├── forge.cmd                 Menu + CLI (unico .cmd visible)
+├── .forge/                   Infraestructura oculta
+│   ├── init.cmd              Bootstrap (17 pasos)
+│   ├── config.cmd            Configuration values
+│   ├── lib/                  Internal modules
+│   ├── templates/            Source templates (.tpl)
+│   ├── commands/             7 helpers generados
+│   └── serve-static.js       Servidor Node
+├── MANUAL.md                 Full user manual
+├── WORKFLOW.md               AI workflow rules
+├── FUTURE.md                 Roadmap & technical notes
+├── README.md                 This file
+├── tools/                    Author tools
+│   ├── install.cmd           Install forge globally
+│   ├── uninstall.cmd         Uninstall forge
+│   ├── restore.cmd           Restore PATH from backup
+│   ├── bump.cmd              Version bump wrapper
+│   ├── bump.ps1              Multi-file version updater
+│   ├── pack.cmd              Build clean distribution
+│   ├── release.cmd           Build ZIP + open GitHub
+│   └── bin/
+│       ├── forge.cmd         Global command
+│       └── forge-update.cmd  Global update shortcut
+└── tests/                    Automated tests (16/16)
+
+```
+
+## Requirements
+
+* Windows 10 or 11
+* Node.js 18+
+* Git 2.30+
+* VS Code CLI (optional, for `abrir.cmd`)
+
+## Status
+
+* Version: 1.5.12
+* Published: npm + GitHub Release
+* Tests: 16/16 passing
+* Platform: Windows only (Linux/Mac planned as Node.js CLI)
+
+## Roadmap
+
+See [FUTURE.md](FUTURE.md) for the plan to convert this into a
+cross-platform Node.js CLI (zero friction, no .cmd files in projects).
+
+## Links
+
+* Repository: https://github.com/vloitz/forgeGit
+* npm: https://www.npmjs.com/package/forgegit
+* Releases: https://github.com/vloitz/forgeGit/releases
+* Manual: [MANUAL.md](MANUAL.md)
+
+## License
+
+MIT
+</file>
+
+<file path="package.json">
+{
+    "name": "forgegit",
+    "version": "1.5.12",
+    "description": "Universal Git bootstrap kit for Windows",
+    "bin": {
+        "forge": "tools/bin/forge.cmd"
+    },
+    "files": [
+        "forge.cmd",
+        "MANUAL.md",
+        "README.md",
+        "WORKFLOW.md",
+        ".forge/",
+        "tests/test.cmd",
+        "tools/install.cmd",
+        "tools/uninstall.cmd",
+        "tools/restore.cmd",
+        "tools/pack.cmd",
+        "tools/release.cmd",
+        "tools/bin/forge.cmd",
+        "tools/bin/forge-update.cmd"
+    ],
+    "keywords": [
+        "git",
+        "bootstrap",
+        "windows",
+        "cli"
+    ],
+    "author": "vloitz",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/vloitz/forgeGit.git"
+    }
+}
+</file>
+
+</files>

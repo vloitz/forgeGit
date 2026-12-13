@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
 $configPath = '.forge\config.cmd'
-$config = Get-Content -LiteralPath $configPath -Raw
+$config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8
 
 if ($config -notmatch 'FG_VERSION=([\d\.]+)') {
     Write-Host '  [X] No se pudo leer FG_VERSION de .forge\config.cmd'
@@ -37,8 +37,7 @@ $targets = @(
     @{ Path = 'README.md'; Pattern = 'Version: [\d\.]+'; Repl = "Version: $NewVersion" },
     @{ Path = 'tests\test.cmd'; Pattern = 'Tests v[\d\.]+'; Repl = "Tests v$NewVersion" },
     @{ Path = 'tools\pack.cmd'; Pattern = 'limpia \(v[\d\.]+\)'; Repl = "limpia (v$NewVersion)" },
-    @{ Path = 'tools\release.cmd'; Pattern = 'comprimir \(v[\d\.]+\)'; Repl = "comprimir (v$NewVersion)" },
-    @{ Path = 'WORKFLOW.md'; Pattern = 'commands/\s+7 helpers'; Repl = 'commands/          8 helpers' }
+    @{ Path = 'tools\release.cmd'; Pattern = 'comprimir \(v[\d\.]+\)'; Repl = "comprimir (v$NewVersion)" }
 )
 
 foreach ($t in $targets) {
@@ -47,7 +46,7 @@ foreach ($t in $targets) {
         $missing++
         continue
     }
-    $content = Get-Content -LiteralPath $t.Path -Raw
+    $content = Get-Content -LiteralPath $t.Path -Raw -Encoding UTF8
     $newContent = $content -replace $t.Pattern, $t.Repl
     if ($content -eq $newContent) {
         Write-Host "  [--] $($t.Path) - sin cambios"

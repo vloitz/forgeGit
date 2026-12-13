@@ -2,9 +2,9 @@
 
 Universal Git bootstrap kit for Windows.
 
-> **Ãƒâ€šÃ‚Â¿Vas a trabajar con IA (ChatGPT, DeepSeek, Claude, Gemini, Cursor)?**
+> **¿Vas a trabajar con IA (ChatGPT, DeepSeek, Claude, Gemini, Cursor)?**
 > Lee primero [WORKFLOW.md](WORKFLOW.md) para entender las reglas de
-> trabajo, el formato quirÃƒÆ’Ã‚Âºrgico de instrucciones, y los comandos de
+> trabajo, el formato quirúrgico de instrucciones, y los comandos de
 > rescate.
 
 ## What it is
@@ -19,16 +19,16 @@ project, over and over, for years.
 
 ## What it does
 
-Running `forge` in an empty folder:
+Running `forge` in a project folder:
 
 - Initializes a Git repository
 - Sets `main` as default branch
-- Creates a universal `.gitignore` (covers Node, Python, Rust, Go)
-- Generates an adaptive `README.md`
+- Creates a universal `.gitignore` (or appends `# ==== forgeGit ====` rules if one already exists)
+- Generates an adaptive `README.md` (if none exists)
 - Creates initial commit + tag `v1.0.0`
-- Generates 8 helper commands in `.forge/commands/`
+- Generates 7 helper commands in `.forge/commands/` (plus `.forge/init.cmd`)
 
-## The 8 helpers
+## The 7 helpers + bootstrap
 
 | File | Purpose |
 |------|---------|
@@ -39,7 +39,7 @@ Running `forge` in an empty folder:
 | `auditar.cmd` | Generate diff reports (for AI review) |
 | `abrir.cmd` | Open project in VS Code |
 | `serve.cmd` | Dev server (auto-detect stack) |
-| `init.cmd` | Re-bootstrap (idempotent) |
+| `.forge/init.cmd` | Re-bootstrap (idempotent) |
 
 ## Install
 
@@ -47,6 +47,7 @@ Running `forge` in an empty folder:
 
 ```cmd
 npm install -g forgegit
+
 ```
 
 ### Option B - GitHub Release
@@ -61,6 +62,7 @@ Extract anywhere. Run `tools\install.cmd` once.
 ```cmd
 cd any\project\folder
 forge
+
 ```
 
 The folder becomes a fully configured Git repository with helpers.
@@ -72,55 +74,62 @@ forge           Bootstrap current directory
 forge update    Sync .forge/ from kit
 forge version   Show version
 forge help      Show help
+
 ```
 
 ## Philosophy
 
-- **Idempotent**: safe to run multiple times, never overwrites user files
-- **Modular**: templates live in .tpl files, separated from logic
-- **Portable**: works in any Windows folder, any project type
-- **Configurable**: edit `config.cmd`, not the logic
-- **Self-documenting**: generates colored terminal output
-- **Batteries included**: snapshots, audit reports, tests
+* **Idempotent**: safe to run multiple times, never overwrites user files
+* **Modular**: templates live in .tpl files, separated from logic
+* **Portable**: works in any Windows folder, any project type
+* **Configurable**: edit `config.cmd`, not the logic
+* **Self-documenting**: generates colored terminal output
+* **Batteries included**: snapshots, audit reports, tests
 
 ## Structure
 
 ```
 forgeGit/
-ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ forge.cmd             Menu + CLI (unico .cmd visible)
-ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ .forge/               Infraestructura oculta
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ init.cmd          Bootstrap (17 pasos)
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ config.cmd        Configuration values
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ lib/              Internal modules
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ templates/        Source templates (.tpl)
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ commands/         8 helpers generados
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬ÂÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ serve-static.js   Servidor Node
-ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MANUAL.md             Full user manual
-ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ WORKFLOW.md           AI workflow rules
-ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ README.md             This file
-ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ tools/                Author tools
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ install.cmd       Install forge globally
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ uninstall.cmd     Uninstall forge
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ restore.cmd       Restore PATH from backup
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ pack.cmd          Build clean distribution
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ release.cmd       Build ZIP + open GitHub
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡   ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬ÂÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ bin/forge.cmd     Global command
-ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬ÂÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ tests/                Automated tests (16/16)
+├── forge.cmd                 Menu + CLI (unico .cmd visible)
+├── .forge/                   Infraestructura oculta
+│   ├── init.cmd              Bootstrap (17 pasos)
+│   ├── config.cmd            Configuration values
+│   ├── lib/                  Internal modules
+│   ├── templates/            Source templates (.tpl)
+│   ├── commands/             7 helpers generados
+│   └── serve-static.js       Servidor Node
+├── MANUAL.md                 Full user manual
+├── WORKFLOW.md               AI workflow rules
+├── FUTURE.md                 Roadmap & technical notes
+├── README.md                 This file
+├── tools/                    Author tools
+│   ├── install.cmd           Install forge globally
+│   ├── uninstall.cmd         Uninstall forge
+│   ├── restore.cmd           Restore PATH from backup
+│   ├── bump.cmd              Version bump wrapper
+│   ├── bump.ps1              Multi-file version updater
+│   ├── pack.cmd              Build clean distribution
+│   ├── release.cmd           Build ZIP + open GitHub
+│   └── bin/
+│       ├── forge.cmd         Global command
+│       └── forge-update.cmd  Global update shortcut
+└── tests/                    Automated tests (16/16)
+
 ```
 
 ## Requirements
 
-- Windows 10 or 11
-- Node.js 18+
-- Git 2.30+
-- VS Code CLI (optional, for `abrir.cmd`)
+* Windows 10 or 11
+* Node.js 18+
+* Git 2.30+
+* VS Code CLI (optional, for `abrir.cmd`)
 
 ## Status
 
-- Version: 1.5.12
-- Published: npm + GitHub Release
-- Tests: 16/16 passing
-- Platform: Windows only (Linux/Mac planned as Node.js CLI)
+* Version: 1.5.12
+* Published: npm + GitHub Release
+* Tests: 16/16 passing
+* Platform: Windows only (Linux/Mac planned as Node.js CLI)
 
 ## Roadmap
 
@@ -129,12 +138,11 @@ cross-platform Node.js CLI (zero friction, no .cmd files in projects).
 
 ## Links
 
-- Repository: https://github.com/vloitz/forgeGit
-- npm: https://www.npmjs.com/package/forgegit
-- Releases: https://github.com/vloitz/forgeGit/releases
-- Manual: [MANUAL.md](MANUAL.md)
+* Repository: https://github.com/vloitz/forgeGit
+* npm: https://www.npmjs.com/package/forgegit
+* Releases: https://github.com/vloitz/forgeGit/releases
+* Manual: [MANUAL.md](MANUAL.md)
 
 ## License
 
 MIT
-```

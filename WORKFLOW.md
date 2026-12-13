@@ -11,9 +11,7 @@ Este proyecto usa **forgeGit**, un kit de bootstrap Git para Windows.
 
 - **Comandos principales**: forge (menu), forge save (commit), forge push (GitHub), forge serve (servidor), forge snap (snapshots)
 - **Estructura**: forge.cmd en raiz, toda la infraestructura en .forge/
-- **Stack tipico**: HTML + Canvas + JS Vanilla + Node.js
-- **Servidor**: node server.js en puerto 8080
-- **Segmentacion IA**: RMBG-2.0 en WebGPU via Web Worker
+- **Servidor dev**: autodeteccion de stack (Node.js, Django, Python, Rust, Go, Docker o HTML estatico via .forge/serve-static.js)
 
 Si sos una IA leyendo esto por primera vez, mira tambien:
 - README.md (que es forgeGit)
@@ -424,6 +422,7 @@ Elegir v, escribir SI.
     forge audit        Reporte diff
     forge open         VS Code
     forge serve        Servidor dev
+    forge version      Version instalada
     forge help         Ayuda
 
 ---
@@ -435,7 +434,7 @@ Elegir v, escribir SI.
     |-- .forge/
     |   |-- init.cmd           Bootstrap
     |   |-- config.cmd         Configuracion
-    |   |-- commands/          8 helpers
+    |   |-- commands/          7 helpers
     |   |-- lib/               Modulos internos
     |   |-- templates/         Fuentes .tpl
     |   +-- serve-static.js    Servidor Node.js
