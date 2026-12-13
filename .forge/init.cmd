@@ -83,60 +83,92 @@ if exist "README.md" (
     call "%LIB%\ui.cmd" step 7/17 "README.md adaptativo" "CREADO"
 )
 
-if exist "forge.cmd" (
+if "!FORCE!"=="0" if exist "forge.cmd" (
     call "%LIB%\ui.cmd" step 8/17 "forge.cmd" "YA EXISTE"
 ) else (
     call "%LIB%\templates.cmd" write_forge
-    call "%LIB%\ui.cmd" step 8/17 "forge.cmd menu" "CREADO"
+    if "!FORCE!"=="1" (
+        call "%LIB%\ui.cmd" step 8/17 "forge.cmd menu" "REGENERADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 8/17 "forge.cmd menu" "CREADO"
+    )
 )
 
-if exist ".forge\commands\save.cmd" (
+if "!FORCE!"=="0" if exist ".forge\commands\save.cmd" (
     call "%LIB%\ui.cmd" step 9/17 "save.cmd" "YA EXISTE"
 ) else (
     call "%LIB%\templates.cmd" write_save
-    call "%LIB%\ui.cmd" step 9/17 "save.cmd" "CREADO"
+    if "!FORCE!"=="1" (
+        call "%LIB%\ui.cmd" step 9/17 "save.cmd" "REGENERADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 9/17 "save.cmd" "CREADO"
+    )
 )
 
-if exist ".forge\commands\push.cmd" (
+if "!FORCE!"=="0" if exist ".forge\commands\push.cmd" (
     call "%LIB%\ui.cmd" step 10/17 "push.cmd" "YA EXISTE"
 ) else (
     call "%LIB%\templates.cmd" write_push
-    call "%LIB%\ui.cmd" step 10/17 "push.cmd" "CREADO"
+    if "!FORCE!"=="1" (
+        call "%LIB%\ui.cmd" step 10/17 "push.cmd" "REGENERADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 10/17 "push.cmd" "CREADO"
+    )
 )
 
-if exist ".forge\commands\snapshots.cmd" (
+if "!FORCE!"=="0" if exist ".forge\commands\snapshots.cmd" (
     call "%LIB%\ui.cmd" step 11/17 "snapshots.cmd" "YA EXISTE"
 ) else (
     call "%LIB%\templates.cmd" write_snapshots
-    call "%LIB%\ui.cmd" step 11/17 "snapshots.cmd" "CREADO"
+    if "!FORCE!"=="1" (
+        call "%LIB%\ui.cmd" step 11/17 "snapshots.cmd" "REGENERADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 11/17 "snapshots.cmd" "CREADO"
+    )
 )
 
-if exist ".forge\commands\historial.cmd" (
+if "!FORCE!"=="0" if exist ".forge\commands\historial.cmd" (
     call "%LIB%\ui.cmd" step 12/17 "historial.cmd" "YA EXISTE"
 ) else (
     call "%LIB%\templates.cmd" write_historial
-    call "%LIB%\ui.cmd" step 12/17 "historial.cmd" "CREADO"
+    if "!FORCE!"=="1" (
+        call "%LIB%\ui.cmd" step 12/17 "historial.cmd" "REGENERADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 12/17 "historial.cmd" "CREADO"
+    )
 )
 
-if exist ".forge\commands\abrir.cmd" (
+if "!FORCE!"=="0" if exist ".forge\commands\abrir.cmd" (
     call "%LIB%\ui.cmd" step 13/17 "abrir.cmd" "YA EXISTE"
 ) else (
     call "%LIB%\templates.cmd" write_abrir
-    call "%LIB%\ui.cmd" step 13/17 "abrir.cmd" "CREADO"
+    if "!FORCE!"=="1" (
+        call "%LIB%\ui.cmd" step 13/17 "abrir.cmd" "REGENERADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 13/17 "abrir.cmd" "CREADO"
+    )
 )
 
-if exist ".forge\commands\auditar.cmd" (
+if "!FORCE!"=="0" if exist ".forge\commands\auditar.cmd" (
     call "%LIB%\ui.cmd" step 14/17 "auditar.cmd" "YA EXISTE"
 ) else (
     call "%LIB%\templates.cmd" write_auditar
-    call "%LIB%\ui.cmd" step 14/17 "auditar.cmd" "CREADO"
+    if "!FORCE!"=="1" (
+        call "%LIB%\ui.cmd" step 14/17 "auditar.cmd" "REGENERADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 14/17 "auditar.cmd" "CREADO"
+    )
 )
 
-if exist ".forge\commands\serve.cmd" (
+if "!FORCE!"=="0" if exist ".forge\commands\serve.cmd" (
     call "%LIB%\ui.cmd" step 15/17 "serve.cmd" "YA EXISTE"
 ) else (
     call "%LIB%\templates.cmd" write_serve
-    call "%LIB%\ui.cmd" step 15/17 "serve.cmd" "CREADO"
+    if "!FORCE!"=="1" (
+        call "%LIB%\ui.cmd" step 15/17 "serve.cmd" "REGENERADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 15/17 "serve.cmd" "CREADO"
+    )
 )
 
 call "%LIB%\git-ops.cmd" has_changes

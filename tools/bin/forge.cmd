@@ -105,38 +105,7 @@ if /i "%TARGET%"=="%FORGE_HOME%" (
     exit /b 1
 )
 
-if not exist "%TARGET%\.forge\init.cmd" (
-    echo.
-    echo   [X] Este proyecto no tiene forgeGit instalado.
-    echo       Ejecuta primero: forge
-    echo.
-    exit /b 1
-)
-
-echo.
-echo   ============================================
-echo    forgeGit - Actualizando
-echo    %TARGET%
-echo   ============================================
-echo.
-
-echo   Actualizando forge.cmd...
-copy /Y "%FORGE_HOME%\forge.cmd" "%TARGET%\forge.cmd" >nul
-
-echo   Actualizando .forge/...
-robocopy "%FORGE_HOME%\.forge" "%TARGET%\.forge" /E /NFL /NDL /NJH /NJS /NC /NS /NP >nul
-
-echo.
-echo   [OK] Actualizado.
-echo.
-echo   Nota: los helpers (.forge\commands\) NO se
-echo         regeneran automaticamente.
-echo.
-echo   Para regenerarlos:
-echo     forge init --force
-echo.
-
-goto :end
+node "%FORGE_HOME%\.forge\lib\updater.js" update "%TARGET%" %2 %3 & endlocal & exit /b !ERRORLEVEL!
 
 :end
 endlocal

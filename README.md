@@ -126,7 +126,7 @@ forgeGit/
 
 ## Status
 
-* Version: 1.5.13
+* Version: 1.5.14
 * Published: npm + GitHub Release
 * Tests: 16/16 passing
 * Platform: Windows only (Linux/Mac planned as Node.js CLI)

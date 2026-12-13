@@ -4,7 +4,7 @@ chcp 65001 >nul 2>nul
 
 echo.
 echo   ============================================
-echo    forgeGit - Tests v1.5.13
+echo    forgeGit - Tests v1.5.14
 echo   ============================================
 echo.
 
@@ -97,11 +97,12 @@ if not errorlevel 1 (
 )
 
 REM ============================================================
-REM   TEST 2: forge update no rompe nada
+REM   TEST 2: forge update local preserva config.cmd y helpers
 REM ============================================================
 echo.
-echo   [TEST 2] Ejecutando forge update...
-call "%FORGE_HOME%\tools\bin\forge.cmd" update < nul >nul 2>nul
+echo   [TEST 2] Ejecutando .\forge.cmd update --no-npm...
+powershell -NoProfile -Command "$c = Get-Content -LiteralPath '.forge\config.cmd' -Raw; $c = $c -replace 'BRANCH_MAIN=main', 'BRANCH_MAIN=develop'; [System.IO.File]::WriteAllText((Resolve-Path '.forge\config.cmd'), $c, [System.Text.UTF8Encoding]::new($false))"
+call ".\forge.cmd" update --no-npm < nul >nul 2>nul
 
 if exist "forge.cmd" (
     echo     [OK] forge.cmd sigue presente
@@ -111,11 +112,20 @@ if exist "forge.cmd" (
     set /a FAIL+=1
 )
 
-if exist ".forge\init.cmd" (
-    echo     [OK] .forge\init.cmd sigue presente
+if exist ".forge\lib\updater.js" (
+    echo     [OK] .forge\lib\updater.js presente
     set /a PASS+=1
 ) else (
-    echo     [X] .forge\init.cmd desaparecio
+    echo     [X] .forge\lib\updater.js NO presente
+    set /a FAIL+=1
+)
+
+findstr /C:"BRANCH_MAIN=develop" ".forge\config.cmd" >nul 2>nul
+if not errorlevel 1 (
+    echo     [OK] config.cmd personalizado preservado
+    set /a PASS+=1
+) else (
+    echo     [X] config.cmd fue sobrescrito
     set /a FAIL+=1
 )
 
