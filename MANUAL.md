@@ -1,6 +1,6 @@
 # forgeGit — Manual de uso
 
-Guía completa de instalación, uso, configuración y mantenimiento para `forgeGit v1.5.12`.
+Guía completa de instalación, uso, configuración y mantenimiento para `forgeGit v1.5.13`.
 
 ---
 
@@ -166,7 +166,7 @@ MiProyecto/
 Puedes editar `.forge\config.cmd` dentro de cada proyecto para ajustar los valores por defecto del bootstrap:
 
 ```bat
-set "FG_VERSION=1.5.12"
+set "FG_VERSION=1.5.13"
 set "TAG_INITIAL=v1.0.0"
 set "TAG_MESSAGE=Primera version estable"
 set "BRANCH_MAIN=main"
