@@ -6,7 +6,7 @@ cd /d "%~dp0"
 
 echo.
 echo   ============================================
-echo    Pack - Distribucion limpia (v1.5.11)
+echo    Pack - Distribucion limpia (v1.5.12)
 echo   ============================================
 echo.
 
@@ -46,6 +46,7 @@ copy /Y "%ROOT%\.forge\templates\serve-static.js" "%OUT%\.forge\templates\" >nul
 
 echo   Copiando tools/...
 copy /Y "%ROOT%\tools\*.cmd" "%OUT%\tools\" >nul
+copy /Y "%ROOT%\tools\bump.ps1" "%OUT%\tools\" >nul
 copy /Y "%ROOT%\tools\bin\*.cmd" "%OUT%\tools\bin\" >nul
 
 echo   Copiando tests/...

@@ -57,14 +57,15 @@ models/
 cache/
 .huggingface/
 
-# ==== Backups manuales ====
+# ==== forgeGit ====
+.forge/
+forge.cmd
 versiones/
+versiones*/
+audits/
 old_versions/
 backup/
 backups/
-
-# ==== Reportes de auditoria ====
-audits/
 
 # ==== Temporales ====
 *.log

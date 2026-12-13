@@ -35,7 +35,7 @@ powershell -NoProfile -Command ^
     "$oldCount = ($old -split ';' | Where-Object { $_ -ne '' }).Count;" ^
     "$newCount = ($new -split ';' | Where-Object { $_ -ne '' }).Count;" ^
     "if ($newCount -eq ($oldCount - 1)) {" ^
-    "    setx PATH $new >nul;" ^
+    "    [Environment]::SetEnvironmentVariable('Path', $new, 'User');" ^
     "    Write-Host '  [OK] Removido.';" ^
     "} elseif ($newCount -eq $oldCount) {" ^
     "    Write-Host '  [!] No estaba en el PATH.';" ^

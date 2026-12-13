@@ -64,7 +64,13 @@ if exist ".forge\commands" (
 )
 
 if exist ".gitignore" (
-    call "%LIB%\ui.cmd" step 6/17 ".gitignore" "YA EXISTE"
+    findstr /C:"# ==== forgeGit ====" ".gitignore" >nul 2>nul
+    if errorlevel 1 (
+        call "%LIB%\templates.cmd" append_gitignore
+        call "%LIB%\ui.cmd" step 6/17 ".gitignore (reglas forgeGit)" "ACTUALIZADO"
+    ) else (
+        call "%LIB%\ui.cmd" step 6/17 ".gitignore" "YA EXISTE"
+    )
 ) else (
     call "%LIB%\templates.cmd" write_gitignore
     call "%LIB%\ui.cmd" step 6/17 ".gitignore universal" "CREADO"

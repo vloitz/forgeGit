@@ -1,9 +1,9 @@
 {
     "name": "forgegit",
-    "version": "1.5.11",
+    "version": "1.5.12",
     "description": "Universal Git bootstrap kit for Windows",
     "bin": {
-        "forge": "./tools/bin/forge.cmd"
+        "forge": "tools/bin/forge.cmd"
     },
     "files": [
         "forge.cmd",
@@ -30,6 +30,6 @@
     "license": "MIT",
     "repository": {
         "type": "git",
-        "url": "https://github.com/vloitz/forgeGit"
+        "url": "git+https://github.com/vloitz/forgeGit.git"
     }
 }

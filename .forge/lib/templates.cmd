@@ -5,6 +5,7 @@ REM   Copies templates from templates/ to destinations
 REM ============================================================
 
 if "%~1"=="write_gitignore"  goto :write_gitignore
+if "%~1"=="append_gitignore" goto :append_gitignore
 if "%~1"=="write_readme"     goto :write_readme
 if "%~1"=="write_forge"      goto :write_forge
 if "%~1"=="write_save"       goto :write_save
@@ -19,6 +20,18 @@ goto :eof
 :write_gitignore
 call :copy_root "gitignore.tpl" ".gitignore"
 goto :eof
+
+:append_gitignore
+(
+    echo.
+    echo # ==== forgeGit ====
+    echo .forge/
+    echo forge.cmd
+    echo versiones/
+    echo versiones*/
+    echo audits/
+) >> "%~dp0..\..\.gitignore"
+exit /b 0
 
 :write_readme
 call :apply_root "readme.md.tpl" "README.md"
